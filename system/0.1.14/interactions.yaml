@@ -1,0 +1,441 @@
+# delivery-promise 0.1.14 (v0.1.14, 422fced) - System Assets & Interaction Standard v0.4
+# Interactions of delivery-promise (STANDARD.md Part B): every call this context
+# MAKES (technology + operation + business) and every event it consumes.
+#
+# Outbound rest / mcp / a2a interactions: NONE. The context calls no sibling
+# (CLAUDE.md, docs/docs/ecosystem/integration.md "Absent edges"): every input of
+# the search is a local read model fed by events (subscriptions below). The only
+# invocation technology it uses is event.publish, through the transactional outbox
+# drained by the always-on relay of cmd/api.
+#
+# useCase: the use cases of this context are methods of ONE application service,
+# usecases.Service ("Service holds every use case of the context",
+# internal/application/usecases/service.go). The builder checks type names, so
+# every useCase / useCases entry is Service; the method (QuoteDeliveryOffers,
+# MakePromise, ConfirmPromise, CancelPromise, ReleaseExpiredHolds, ReviseAtRisk,
+# the On... consumer methods, ...) is in the interaction id and purpose.
+#
+# Triggers: REST refs are operationIds of apis/openapi.yaml. The MCP server (six
+# tools) and the A2A agent (two skills) are read-only: they run no use case that
+# publishes an event, so no mcp/a2a trigger appears. schedule refs are the
+# sweeper passes of cmd/api/workers.go (sweepOnce, SWEEP_INTERVAL). The own-topic
+# readers of the analytics projector (cmd/dp-projector) are not declared: they
+# are not subscriptions to another context.
+apiVersion: warehouse/interactions/v1
+application: application.yaml
+
+interactions:
+- id: quote-delivery-offers-publish-delivery-offer-quoted-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.deliveryoffer.DeliveryOfferQuoted}
+  business:
+    capability: delivery-promise.delivery-quoting
+    process: delivery-quoting
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: quoteDeliveryOffers, actor: system}
+    purpose: Analytics-only fact that QuoteDeliveryOffers quoted one delivery offer from a feasible witness path, one per offer (stores basis and policy version).
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: quote-delivery-offers-publish-delivery-request-answered-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.deliveryrequest.DeliveryRequestAnswered}
+  business:
+    capability: delivery-promise.delivery-quoting
+    process: request-coverage-facts
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: quoteDeliveryOffers, actor: system}
+    - {kind: api, via: rest, ref: estimateDeliveries, actor: system}
+    purpose: Best-effort analytics fact that a delivery quote or estimate request was answered (promise coverage per request, ADR 0032); recorded after the response by a background worker, only when DELIVERY_REQUEST_FACTS_ENABLED is true.
+    criticality: best-effort
+    onFailure: fact dropped and counted when the bounded in-memory queue is full or the store fails; the answer already sent is unaffected
+- id: make-promise-publish-promise-made-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseMade}
+  business:
+    capability: delivery-promise.promise-making
+    process: promise-making
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: makePromise, actor: system}
+    purpose: Analytics-only fact that MakePromise consumed a quoted offer, created the PROVISIONAL promise and held capacity on the witness PromiseBook.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: hold-capacity-publish-promise-book-exhausted
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promisebook.PromiseBookExhausted}
+  business:
+    capability: delivery-promise.capacity-holding
+    process: capacity-holding
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: makePromise, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.packageattempthistory.PackageInductionDeferred, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved, actor: system}
+    - {kind: schedule, ref: RepriceAtRisk, actor: system}
+    purpose: Tell other contexts that a PromiseBook reached its share (provisional + confirmed) when a hold was taken for a new promise, for a re-promise, or when the capacity charge followed the node order-sourcing locked.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: confirm-promise-publish-promise-confirmed-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseConfirmed}
+  business:
+    capability: delivery-promise.promise-making
+    process: promise-confirmation
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: confirmPromise, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced, actor: system}
+    purpose: Analytics-only fact that a PROVISIONAL promise was confirmed for an order group, turning its hold into confirmed capacity (ConfirmPromise, or the reconciling confirm on CustomerOrderPlaced).
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: release-expired-holds-publish-promise-released-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseReleased}
+  business:
+    capability: delivery-promise.promise-making
+    process: hold-expiry
+    useCase: Service
+    triggers:
+    - {kind: schedule, ref: ReleaseExpiredHolds, actor: system}
+    purpose: Analytics-only fact that a PROVISIONAL promise whose hold expired was RELEASED and its capacity given back to the book.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: cancel-promise-publish-promise-cancelled-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseCancelled}
+  business:
+    capability: delivery-promise.promise-making
+    process: promise-cancellation
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: cancelPromise, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled, actor: system}
+    purpose: Analytics-only fact that a CONFIRMED or AT_RISK promise was cancelled (on request as checkout compensation, or because its order was cancelled) and its confirmed hold given back to the book.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: flag-at-risk-publish-promise-at-risk
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseAtRisk}
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-risk-flagging
+    useCase: Service
+    triggers:
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.packageattempthistory.PackageInductionDeferred, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved, actor: system}
+    - {kind: schedule, ref: FlagPredictedLate, actor: system}
+    purpose: Tell customer-ordering and others that a CONFIRMED promise is AT_RISK (reason such as NODE_UNSOURCEABLE, DEPARTURE_CANCELLED, WAVE_CANCELLED, BOOKING_FAILED, PACKAGE_EXCEPTION or PREDICTED_LATE) before it is re-promised.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: revise-at-risk-publish-promise-revised
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseRevised}
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-re-promising
+    useCase: Service
+    triggers:
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.packageattempthistory.PackageInductionDeferred, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved, actor: system}
+    - {kind: schedule, ref: RepriceAtRisk, actor: system}
+    purpose: Announce the new delivery window of an AT_RISK promise re-promised from the current network state (never earlier than before).
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: revise-at-risk-publish-promise-unkeepable
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseUnkeepable}
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-re-promising
+    useCase: Service
+    triggers:
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.packageattempthistory.PackageInductionDeferred, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCancelled, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved, actor: system}
+    - {kind: schedule, ref: RepriceAtRisk, actor: system}
+    purpose: Announce, once, that no feasible path is left for an AT_RISK promise, so the promise cannot be kept.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: judge-on-delivery-publish-promise-kept
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseKept}
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-judgement
+    useCase: Service
+    triggers:
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDelivered, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReadyForCollection, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageLost, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned, actor: system}
+    purpose: 'Announce that a promise was judged KEPT: the last package of its group was delivered inside the promised window.'
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: judge-on-delivery-publish-promise-broken
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseEvents
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.events, type: com.retailnetwork.commerce.delivery-promise.promise.PromiseBroken}
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-judgement
+    useCase: Service
+    triggers:
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system}
+    - {kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDelivered, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReadyForCollection, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageLost, actor: system}
+    - {kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned, actor: system}
+    purpose: Announce that a promise was judged BROKEN (cause LATE, LOST or RETURNED) from the shipping facts of its group.
+    criticality: best-effort
+    onFailure: outbox-retry
+- id: publish-promise-policy-publish-promise-policy-published-analytics
+  technology: event.publish
+  operation:
+    asset: delivery-promise/asyncapi
+    id: publishDeliveryPromiseAnalytics
+    effect: write
+    event: {channel: retailnetwork.delivery-promise.analytics, type: com.retailnetwork.commerce.delivery-promise.promisepolicy.PromisePolicyPublished}
+  business:
+    capability: delivery-promise.promise-policy
+    process: promise-policy-publication
+    useCase: Service
+    triggers:
+    - {kind: api, via: rest, ref: publishPromisePolicy, actor: 'human:operator'}
+    purpose: Analytics-only fact that a new immutable PromisePolicy version (offer and hold TTLs, packages per order, capacity share, per-tier order deadlines) was published.
+    criticality: best-effort
+    onFailure: outbox-retry
+
+subscriptions:
+- id: consume-customer-ordering-receive-customer-ordering-events
+  operation:
+    asset: customer-ordering/asyncapi
+    id: publishCustomerOrderingEvents
+    consumerOperation: receiveCustomerOrderingEvents
+    event:
+      channel: retailnetwork.customer-ordering.events
+      types:
+      - com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced
+      - com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled
+  business:
+    capability: delivery-promise.promise-making
+    process: order-reconciliation
+    useCases:
+    - Service
+    purpose: 'Reconcile promises with orders: CustomerOrderPlaced confirms a still-PROVISIONAL promise inside its hold; CustomerOrderCancelled cancels the promises of the named groups (or all groups).'
+- id: consume-order-sourcing-receive-order-sourcing-events
+  operation:
+    asset: order-sourcing/asyncapi
+    id: publishOrderSourcingEvents
+    consumerOperation: receiveOrderSourcingEvents
+    event:
+      channel: retailnetwork.order-sourcing.events
+      types:
+      - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked
+      - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped
+      - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable
+  business:
+    capability: delivery-promise.promise-keeping
+    process: fulfillment-tracking
+    useCases:
+    - Service
+    purpose: Keep the assignment map and package set, move the capacity charge to the locked node, judge the promise when the facts complete, and flag the promise AT_RISK on FulfillmentUnsourceable.
+- id: consume-shipping-and-tracking-receive-shipping-and-tracking-events
+  operation:
+    asset: shipping-and-tracking/asyncapi
+    id: publishShippingAndTrackingEvents
+    consumerOperation: receiveShippingAndTrackingEvents
+    event:
+      channel: retailnetwork.shipping-and-tracking.events
+      types:
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDelivered
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageHandedToCarrier
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReadyForCollection
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageLost
+      - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned
+  business:
+    capability: delivery-promise.promise-keeping
+    process: promise-judgement
+    useCases:
+    - Service
+    purpose: Record package outcomes (delivered, ready for collection, lost, returned) and the carrier handoff, judge the promise KEPT or BROKEN, and flag it AT_RISK on a package exception.
+- id: consume-linehaul-transportation-receive-linehaul-events
+  operation:
+    asset: linehaul-transportation/asyncapi
+    id: publishLinehaulEvents
+    consumerOperation: receiveLinehaulEvents
+    event:
+      channel: retailnetwork.linehaul-transportation.events
+      types:
+      - com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled
+      - com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged
+      - com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled
+      - com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved
+      - com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed
+      - com.retailnetwork.logistics.linehaul-transportation.load.LoadDeparted
+      - com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived
+  business:
+    capability: delivery-promise.network-knowledge
+    process: departure-tracking
+    useCases:
+    - Service
+    purpose: Keep the scheduled-departure read model and the measured-transit and departure-arrival read models; flag promises AT_RISK when a departure is cancelled or a booking is moved or fails.
+- id: consume-last-mile-delivery-receive-last-mile-events
+  operation:
+    asset: last-mile-delivery/asyncapi
+    id: publishLastMileEvents
+    consumerOperation: receiveLastMileEvents
+    event:
+      channel: retailnetwork.last-mile-delivery.events
+      types:
+      - com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveScheduled
+      - com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCapacityChanged
+      - com.retailnetwork.logistics.last-mile-delivery.wave.DeliveryWaveCancelled
+      - com.retailnetwork.logistics.last-mile-delivery.packageattempthistory.PackageInductionDeferred
+  business:
+    capability: delivery-promise.network-knowledge
+    process: delivery-wave-tracking
+    useCases:
+    - Service
+    purpose: Keep the delivery-wave read model; flag promises AT_RISK when their witness wave is cancelled or a package induction is deferred.
+- id: consume-node-performance-receive-node-scorecard
+  operation:
+    asset: node-performance/asyncapi
+    id: publishNodePerformanceEvents
+    consumerOperation: receiveNodePerformanceEvents
+    event:
+      channel: retailnetwork.node-performance.events
+      types:
+      - com.retailnetwork.partner.node-performance.scorecard.NodeScorecardUpdated
+  business:
+    capability: delivery-promise.network-knowledge
+    process: node-scorecard-tracking
+    projection: NetworkViews
+    purpose: Keep the 30-day node scorecard read model that handicaps the feasibility search.
+- id: consume-node-performance-receive-node-tier-eligibility
+  operation:
+    asset: node-performance/asyncapi
+    id: publishNodePerformanceEvents
+    consumerOperation: receiveNodePerformanceEvents
+    event:
+      channel: retailnetwork.node-performance.events
+      types:
+      - com.retailnetwork.partner.node-performance.scorecard.NodeTierEligibilityChanged
+  business:
+    capability: delivery-promise.network-knowledge
+    process: node-tier-eligibility
+    projection: NodeTierEligibility
+    purpose: Keep the NodeTierEligibility read model so SAME_DAY and NEXT_DAY candidates of an ineligible node are removed from future quotes (ADR 0022).
+- id: consume-node-topology-receive-node-topology-events
+  operation:
+    asset: node-topology/asyncapi
+    id: publishNodeTopologyEvents
+    consumerOperation: receiveNodeTopologyEvents
+    event:
+      channel: retailnetwork.node-topology.events
+      types:
+      - com.retailnetwork.logistics.node-topology.node.NodeRegistered
+      - com.retailnetwork.logistics.node-topology.node.NodeOperationalProfileDeclared
+      - com.retailnetwork.logistics.node-topology.node.NodeActivated
+      - com.retailnetwork.logistics.node-topology.node.NodeSuspended
+      - com.retailnetwork.logistics.node-topology.node.NodeRetired
+      - com.retailnetwork.logistics.node-topology.lane.LaneOpened
+      - com.retailnetwork.logistics.node-topology.lane.LaneClosed
+      - com.retailnetwork.logistics.node-topology.servicearea.ServiceAreaAssigned
+      - com.retailnetwork.logistics.node-topology.region.RegionDefined
+  business:
+    capability: delivery-promise.network-knowledge
+    process: network-topology-tracking
+    projection: NetworkViews
+    purpose: Keep the node, lane, service-area and region read models the delivery search runs on.
+- id: consume-offer-availability-receive-offer-availability-events
+  operation:
+    asset: offer-availability/asyncapi
+    id: publishOfferAvailabilityEvents
+    consumerOperation: receiveOfferAvailabilityEvents
+    event:
+      channel: retailnetwork.offer-availability.events
+      types:
+      - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemCreated
+      - com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemDiscontinued
+      - com.retailnetwork.commerce.offer-availability.listing.ListingCreated
+      - com.retailnetwork.commerce.offer-availability.listing.ListingAvailabilityChanged
+      - com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed
+      - com.retailnetwork.commerce.offer-availability.listing.ListingRestored
+  business:
+    capability: delivery-promise.network-knowledge
+    process: availability-tracking
+    projection: NetworkViews
+    purpose: Keep the item and listing (owner-aware availability) read models so a quote only uses nodes that can supply the lines.
