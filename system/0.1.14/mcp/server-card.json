@@ -1,0 +1,20 @@
+{
+  "name": "com.retailnetwork.commerce/delivery-promise",
+  "version": "0.1.14",
+  "title": "Delivery Promise MCP",
+  "description": "Tells a shopper, before and at purchase, the date a package will arrive, and makes that date true by construction: a delivery offer is quoted only from a feasible witness path (node cutoff, scheduled departures, delivery wave) that has remaining capacity, and a promise holds that capacity until the order is placed or the hold expires.",
+  "websiteUrl": "https://iqvo.github.io/delivery-promise/",
+  "repository": {
+    "url": "https://github.com/IQVO/delivery-promise",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/delivery-promise",
+      "protocolVersions": [
+        "2026-07-28"
+      ]
+    }
+  ]
+}

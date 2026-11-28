@@ -1,0 +1,38 @@
+# delivery-promise 0.1.14 (v0.1.14, 422fced) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: delivery-promise
+  name: Delivery Promise
+  kind: bounded-context
+  version: 0.1.14
+  description: Delivery Promise - quotes delivery offers from a feasible witness path, holds capacity
+    in a PromiseBook and judges every promise kept or broken; publishes on retailnetwork.delivery-promise.events
+    and .analytics (a domain-driven design study)
+  repository: https://github.com/IQVO/delivery-promise
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: retail-network
+  name: Retail Network
+  summary: 'The retail fulfillment network: a separate organization owning the customer, the catalogue,
+    the delivery promise, order sourcing and the parcel network.'
+boundedContext:
+  id: delivery-promise
+  name: Delivery Promise
+  classification: Core
+  tier: Retail Network, commerce tier
+  purpose: 'Tells a shopper, before and at purchase, the date a package will arrive, and makes that date
+    true by construction: a delivery offer is quoted only from a feasible witness path (node cutoff, scheduled
+    departures, delivery wave) that has remaining capacity, and a promise holds that capacity until the
+    order is placed or the hold expires. Judges every promise kept or broken.'
+  publishes:
+  - retailnetwork.delivery-promise.analytics
+  - retailnetwork.delivery-promise.events
+tags:
+- promise
+- promise-book
+- delivery-offer
+- promise-policy
+assets: system-assets.yaml
+interactions: interactions.yaml
