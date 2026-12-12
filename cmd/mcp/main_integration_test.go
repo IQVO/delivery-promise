@@ -195,7 +195,7 @@ func assertSeededReads(t *testing.T, session *sdk.ClientSession, offerID, promis
 		if err != nil || res.IsError {
 			t.Fatalf("%s: err=%v res=%+v", name, err, res)
 		}
-		return res.StructuredContent.(map[string]any)
+		return plainJSON(res.StructuredContent.(map[string]any))
 	}
 
 	offer := call("get_delivery_offer", map[string]any{"offerId": offerID})

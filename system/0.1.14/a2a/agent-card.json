@@ -1,0 +1,65 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://delivery-promise-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Delivery Promise agent of the retail network (read-only): answers whether the delivery promises of a customer order, or one promise, are intact -- their state, terms, witness path, revisions and the KEPT or BROKEN judgement -- and how full a node's promise books are on a date (share, provisional and confirmed holds per pickup cutoff). It never quotes, makes, confirms, cancels or revises a promise and never publishes a policy; those stay on REST and the event consumers.",
+  "name": "delivery-promise",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/delivery-promise"
+  },
+  "skills": [
+    {
+      "description": "Read the delivery promise(s) behind one customer order: pass orderId for every promise of the order (one per shipment group) or promiseId for one promise. Each promise carries its state (PROVISIONAL, CONFIRMED, AT_RISK, KEPT, BROKEN, RELEASED or CANCELLED), terms (tier, shipBy, deliverByEarliest, deliverByLatest, timeZone of the local calendar, basis, policyVersion), witness path, holdExpiresAt, revisions and, once judged, the judgement (outcome, cause, lateByMinutes). Pass exactly one of orderId and promiseId. Read-only; an unknown promise is answered as a 404 problem, an order with no promise as an empty list.",
+      "examples": [
+        "{\"skill\":\"promise_status\",\"arguments\":{\"orderId\":\"ord-1001\"}}",
+        "{\"skill\":\"promise_status\",\"arguments\":{\"promiseId\":\"prm-1\"}}"
+      ],
+      "id": "promise_status",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Status of the delivery promises of an order",
+      "tags": [
+        "delivery-promise",
+        "promise",
+        "read",
+        "authority:L1"
+      ]
+    },
+    {
+      "description": "Read the promise books of one fulfillment node whose pickup cutoff falls on a date (YYYY-MM-DD, the node's own time zone): per book its state and capacity ledger (share, provisional and confirmed holds), its pickup departure and cutoffAt. Read-only; a node or date without books is answered as an empty list.",
+      "examples": [
+        "{\"skill\":\"book_capacity\",\"arguments\":{\"nodeId\":\"N-AUS3\",\"date\":\"2026-10-22\"}}"
+      ],
+      "id": "book_capacity",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Promise book capacity of a node on a date",
+      "tags": [
+        "delivery-promise",
+        "capacity",
+        "read",
+        "authority:L1"
+      ]
+    }
+  ],
+  "version": "422fced-arm64"
+}
