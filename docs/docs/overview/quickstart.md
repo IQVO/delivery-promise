@@ -7,7 +7,7 @@ description: "Run Delivery Promise locally against real Postgres and the platfor
 
 # Quickstart
 
-Delivery Promise runs on real PostgreSQL and real Kafka only: there is no in-memory mode, no log sink and no docker-compose file (the compose Kafka is retired; the platform has **one** Kafka broker, reachable as `localhost:9092` from the kind cluster). The embedded migrations run at boot.
+Delivery Promise runs on real PostgreSQL and real Kafka only: there is no in-memory mode, no log sink and no docker-compose file (the compose Kafka is retired; the platform has **one** Kafka broker, reachable as `localhost:9092` from the k3s cluster). The embedded migrations run at boot.
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ Delivery Promise runs on real PostgreSQL and real Kafka only: there is no in-mem
 | --- | --- |
 | Go 1.27.x (`go.mod`) | build and run the three binaries |
 | Docker | a local Postgres, and the testcontainers-based `make integration` |
-| The kind cluster `warehouse` with its Kafka broker on `localhost:9092` | the one Kafka of the platform. Any broker reachable at a `host:port` works for a pure local try-out |
+| The k3s cluster `warehouse` with its Kafka broker on `localhost:9092` | the one Kafka of the platform. Any broker reachable at a `host:port` works for a pure local try-out |
 | `golangci-lint` v2.14.0, `gremlins` v0.6.0, `govulncheck` (optional) | only for `make lint`, `make mutation`, `make vuln` |
 | Node 20+ (optional) | only for `web/` (the console remote) and for this documentation site in `docs/` |
 
