@@ -86,6 +86,23 @@ Feature: Lifecycle rules of the promise
     When the sweeper releases the expired holds
     Then the remembered promise "p1" is CONFIRMED
 
+  Scenario: An order placed after its hold lapsed with no path left gets an unkeepable answer
+    # the hold lapses at 14:20; by the placement the only stocking node has nothing left (ADR 0033)
+    Given I quote 2 of "ci-1001" for postal prefix "787" on the tier NEXT_DAY
+    And a promise exists from the NEXT_DAY offer
+    And the promise is remembered as "p1"
+    And the clock advances 20 minutes
+    And the listing "lst-1" at the node "N-AUS3" has nothing left of "ci-1001"
+    When the order "ord-7" is placed with the promise "p1" as group 1
+    Then the command succeeds
+    And the remembered promise "p1" is AT_RISK
+    And the last command published the event "PromiseAtRisk" 1 time
+    And the last command published the event "PromiseUnkeepable" 1 time
+    When the order "ord-7" is cancelled
+    Then the command succeeds
+    And the remembered promise "p1" is CANCELLED
+    And the book "N-AUS3:dep-AUS3-1800" holds 0 provisional and 0 confirmed
+
   # ---- CancelPromise -------------------------------------------------------
 
   Scenario: Cancelling one group of an order cancels only that promise and says why

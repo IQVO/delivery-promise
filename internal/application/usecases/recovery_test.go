@@ -74,3 +74,30 @@ func TestAnOrderOnACancelledPromiseIsStillOnlyLogged(t *testing.T) {
 	eq(t, "still cancelled", got.State, "CANCELLED")
 	eq(t, "no risk raised", count(e.eventNames(), "PromiseAtRisk"), 0)
 }
+
+func TestAnAdoptedPromiseWithNoPathIsUnkeepableAndCancelsWithoutCapacity(t *testing.T) {
+	e := newEnv(t)
+	p := e.make(offerOf(t, e.quote(), "TWO_DAY").OfferID).Promise
+	quoted := e.bookIDOf(p.PromiseID)
+	e.clock.Advance(time.Hour)
+	// no path is left: the only node that stocks the item has none any more
+	must(t, e.svc.OnListingAvailabilityChanged(ctx, e.meta("ListingAvailabilityChanged"), usecases.ListingAvailabilityChanged{
+		ListingID: "lst-1", CatalogItemID: "ci-1001", NodeID: "N-AUS3", AvailableQty: 0, AsOf: at(22, 15, 0),
+	}))
+	must(t, e.svc.OnCustomerOrderPlaced(ctx, e.meta("CustomerOrderPlaced"), usecases.CustomerOrderPlaced{OrderID: "ord-9", Groups: []usecases.OrderGroup{{GroupNo: 1, PromiseID: p.PromiseID}}}))
+	got, err := e.svc.GetPromise(ctx, p.PromiseID)
+	must(t, err)
+	eq(t, "stays AT_RISK", got.State, "AT_RISK")
+	eq(t, "reason", got.AtRiskReason, usecases.ReasonHoldLapsed)
+	eq(t, "PromiseUnkeepable raised", count(e.eventNames(), "PromiseUnkeepable"), 1)
+	// the sweeper retries and raises nothing more
+	_, err = e.svc.RepriceAtRisk(ctx, 10)
+	must(t, err)
+	eq(t, "raised once", count(e.eventNames(), "PromiseUnkeepable"), 1)
+	must(t, e.svc.OnCustomerOrderCancelled(ctx, e.meta("CustomerOrderCancelled"), usecases.CustomerOrderCancelled{OrderID: "ord-9"}))
+	got, err = e.svc.GetPromise(ctx, p.PromiseID)
+	must(t, err)
+	eq(t, "cancelled", got.State, "CANCELLED")
+	b := e.bookOf(quoted)
+	eq(t, "the quoted book is not touched (no underflow)", b.Provisional()+b.Confirmed(), 0)
+}
