@@ -104,6 +104,8 @@ channels:
         $ref: '#/components/messages/PromiseBroken'
       PromiseUnkeepable:
         $ref: '#/components/messages/PromiseUnkeepable'
+      PromiseRiskCleared:
+        $ref: '#/components/messages/PromiseRiskCleared'
       PromiseBookExhausted:
         $ref: '#/components/messages/PromiseBookExhausted'
   deliveryPromiseAnalytics:
@@ -267,8 +269,8 @@ operations:
     channel:
       $ref: '#/channels/deliveryPromiseEvents'
     title: Publish delivery-promise events events
-    summary: Publish the 6 events events through the transactional outbox.
-    description: The service sends PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken, PromiseUnkeepable, PromiseBookExhausted
+    summary: Publish the 7 events events through the transactional outbox.
+    description: The service sends PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken, PromiseUnkeepable, PromiseRiskCleared, PromiseBookExhausted
       to `retailnetwork.delivery-promise.events`. Consumers route on the full `type`.
     tags:
     - name: delivery-promise
@@ -278,6 +280,7 @@ operations:
     - $ref: '#/channels/deliveryPromiseEvents/messages/PromiseKept'
     - $ref: '#/channels/deliveryPromiseEvents/messages/PromiseBroken'
     - $ref: '#/channels/deliveryPromiseEvents/messages/PromiseUnkeepable'
+    - $ref: '#/channels/deliveryPromiseEvents/messages/PromiseRiskCleared'
     - $ref: '#/channels/deliveryPromiseEvents/messages/PromiseBookExhausted'
   publishDeliveryPromiseAnalytics:
     action: send
@@ -306,7 +309,7 @@ operations:
     summary: The analytics projector reads back four of the events this service publishes on its integration topic (ADR 0018).
     description: Inbound adapter internal/adapters/inbound/kafka/analytics_consumer.go, run by cmd/dp-projector in the consumer
       group ANALYTICS_CONSUMER_GROUP (default delivery-promise-analytics), the same group as projectOwnAnalyticsForAnalytics.
-      Dispatches on the full `type`; PromiseAtRisk and PromiseBookExhausted are acknowledged without projection; any other
+      Dispatches on the full `type`; PromiseAtRisk, PromiseRiskCleared and PromiseBookExhausted are acknowledged without projection; any other
       type or a non-CloudEvents message is skipped with a sampled warning; poison goes to retailnetwork.delivery-promise.analytics.dlq.
     tags:
     - name: delivery-promise
@@ -554,9 +557,11 @@ components:
         subject and key = the promiseId. Topic: retailnetwork.delivery-promise.events. Raised by FlagPromiseAtRisk (RepromiseOnRisk)
         on FulfillmentUnsourceable, PackageExceptionRaised, PackageInductionDeferred, DepartureCancelled, DeliveryWaveCancelled,
         BookingFailed or BookingMoved affecting the witness path, and by the clock-driven late-risk sweep (FlagPredictedLate, ADR 0021)
-        when a departure of the witness path is past its expected arrival plus 15 minutes with no arrival seen. Consumed by
-        customer-ordering. `reason` is one of NODE_UNSOURCEABLE, PACKAGE_EXCEPTION, INDUCTION_DEFERRED, DEPARTURE_CANCELLED,
-        WAVE_CANCELLED, BOOKING_FAILED, BOOKING_MOVED, PREDICTED_LATE.'
+        when a departure of the witness path is past its expected arrival plus 15 minutes with no arrival seen. Also raised when
+        CustomerOrderPlaced names a promise whose hold lapsed (reason HOLD_LAPSED, ADR 0033); that promise holds no capacity
+        until RevisePromise books some or PromiseUnkeepable follows. Consumed by customer-ordering. `reason` is free text, today
+        one of NODE_UNSOURCEABLE, PACKAGE_EXCEPTION, INDUCTION_DEFERRED, DEPARTURE_CANCELLED, WAVE_CANCELLED, BOOKING_FAILED,
+        BOOKING_MOVED, PREDICTED_LATE, HOLD_LAPSED.'
       tags:
       - name: promise
       payload:
@@ -766,6 +771,39 @@ components:
             orderId: ord-55a901
             groupNo: 1
             reason: NODE_UNSOURCEABLE
+    PromiseRiskCleared:
+      name: PromiseRiskCleared
+      title: Promise risk cleared
+      summary: A promise flagged PREDICTED_LATE is on time again and back to CONFIRMED.
+      contentType: application/cloudevents+json
+      x-no-consumer-reason: "new fact, no sibling consumes it yet; customer-ordering may adopt it to clear its at-risk signal (ADR 0034)"
+      description: '`type` = `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared`; `dataschema` = `urn:retailnetwork:delivery-promise:events:PromiseRiskCleared:v1`;
+        subject and key = the promiseId. Topic: retailnetwork.delivery-promise.events. Raised by the late-risk sweep (ADR 0034)
+        when an AT_RISK promise flagged PREDICTED_LATE has a witness path that is no longer late (the late load arrived, or
+        no departure of the path is past its expected arrival plus grace). The promise is CONFIRMED again on the same terms.
+        `clearedReason` is the risk reason cleared, today only PREDICTED_LATE. Never raised once PromiseUnkeepable was raised.'
+      tags:
+      - name: promise
+      payload:
+        $ref: '#/components/schemas/PromiseRiskClearedEvent'
+      examples:
+      - name: promiseRiskCleared
+        summary: The late load arrived and the promise is on time again.
+        payload:
+          specversion: '1.0'
+          id: 7c1d3e52-0b6a-4f0e-9a41-5d2e8f3a0014
+          source: /retailnetwork/delivery-promise
+          type: com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared
+          subject: prm-7f3a21
+          time: '2026-10-22T22:10:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:delivery-promise:events:PromiseRiskCleared:v1
+          data:
+            promiseId: prm-7f3a21
+            orderId: ord-55a901
+            groupNo: 1
+            clearedReason: PREDICTED_LATE
+            clearedAt: '2026-10-22T22:10:00Z'
     PromiseBookExhausted:
       name: PromiseBookExhausted
       title: Promise book exhausted
@@ -2440,6 +2478,27 @@ components:
                 type: integer
                 description: Shipment group number within the order, from 1.
               reason: *id001
+    PromiseRiskClearedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - promiseId
+            - orderId
+            - groupNo
+            - clearedReason
+            - clearedAt
+            properties:
+              promiseId: *id001
+              orderId: *id001
+              groupNo:
+                type: integer
+                description: Shipment group number within the order, from 1.
+              clearedReason: *id001
+              clearedAt: *id002
     PromiseBookExhaustedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

@@ -34,6 +34,7 @@ var streamOf = map[string]string{
 	"PromiseAtRisk":           cloudevents.StreamEvents, "PromiseRevised": cloudevents.StreamEvents,
 	"PromiseKept": cloudevents.StreamEvents, "PromiseBroken": cloudevents.StreamEvents,
 	"PromiseUnkeepable": cloudevents.StreamEvents, "PromiseBookExhausted": cloudevents.StreamEvents,
+	"PromiseRiskCleared": cloudevents.StreamEvents,
 }
 
 // Encoder turns domain events into outbox messages: one CloudEvents 1.0
@@ -143,6 +144,8 @@ func payload(e shared.Event) (any, error) {
 		return map[string]any{"promiseId": ev.PromiseID, "orderId": ev.OrderID, "reason": ev.Reason}, nil
 	case promise.PromiseUnkeepable:
 		return map[string]any{"promiseId": ev.PromiseID, "orderId": ev.OrderID, "groupNo": ev.GroupNo, "reason": ev.Reason}, nil
+	case promise.PromiseRiskCleared:
+		return map[string]any{"promiseId": ev.PromiseID, "orderId": ev.OrderID, "groupNo": ev.GroupNo, "clearedReason": ev.ClearedReason, "clearedAt": utc(ev.ClearedAt)}, nil
 	case book.PromiseBookExhausted:
 		return map[string]any{"bookId": ev.BookID, "nodeId": ev.NodeID, "pickupDepartureId": ev.PickupDepartureID, "share": ev.Share}, nil
 	case offer.DeliveryOfferQuoted:

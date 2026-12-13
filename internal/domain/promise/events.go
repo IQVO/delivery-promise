@@ -180,6 +180,7 @@ var (
 	_ shared.Event = PromiseMade{}
 	_ shared.Event = PromiseConfirmed{}
 	_ shared.Event = PromiseAtRisk{}
+	_ shared.Event = PromiseRiskCleared{}
 	_ shared.Event = PromiseRevised{}
 	_ shared.Event = PromiseKept{}
 	_ shared.Event = PromiseBroken{}
@@ -187,3 +188,23 @@ var (
 	_ shared.Event = PromiseCancelled{}
 	_ shared.Event = PromiseUnkeepable{}
 )
+
+// PromiseRiskCleared is raised by ClearRisk when a PREDICTED_LATE risk no
+// longer holds and the promise is CONFIRMED again (integration event, ADR 0034).
+type PromiseRiskCleared struct {
+	shared.Header
+	PromiseID     ID
+	OrderID       string
+	GroupNo       int
+	ClearedReason string
+	ClearedAt     time.Time
+}
+
+// EventName returns "PromiseRiskCleared".
+func (PromiseRiskCleared) EventName() string { return "PromiseRiskCleared" }
+
+// Entity returns "promise".
+func (PromiseRiskCleared) Entity() string { return entity }
+
+// SubjectID returns the promiseId.
+func (e PromiseRiskCleared) SubjectID() string { return string(e.PromiseID) }

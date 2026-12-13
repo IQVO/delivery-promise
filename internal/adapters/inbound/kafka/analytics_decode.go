@@ -40,6 +40,7 @@ func acknowledgedTypes() map[string]bool {
 	return map[string]bool{
 		cloudevents.Type(entityPromise, "PromiseConfirmed"):             true,
 		cloudevents.Type(entityPromise, "PromiseAtRisk"):                true,
+		cloudevents.Type(entityPromise, "PromiseRiskCleared"):           true,
 		cloudevents.Type(entityPromise, "PromiseCancelled"):             true,
 		cloudevents.Type(entityPromise, "PromiseReleased"):              true,
 		cloudevents.Type(entityPromiseBook, "PromiseBookExhausted"):     true,

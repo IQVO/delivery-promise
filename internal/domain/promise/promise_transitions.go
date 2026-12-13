@@ -134,7 +134,7 @@ func (p *Promise) Revise(in Revising, now time.Time) ([]shared.Event, error) {
 	previous := p.terms.Window.Latest
 	p.revisions = append(p.revisions, Revision{No: len(p.revisions) + 1, PreviousTerms: p.terms, Reason: in.Reason, RevisedAt: shared.UTC(now)})
 	p.terms, p.witness, p.bookID = normTerms(in.Terms), in.Witness.Clone(), in.BookID
-	p.state, p.atRiskReason, p.unkeepable = StateConfirmed, "", false
+	p.state, p.atRiskReason, p.unkeepable, p.releaseReason = StateConfirmed, "", false, ""
 	p.version++
 	return []shared.Event{PromiseRevised{
 		Header: p.header(now), PromiseID: p.id, OrderID: p.orderID, RevisionNo: len(p.revisions), PreviousDeliverByLatest: previous,
