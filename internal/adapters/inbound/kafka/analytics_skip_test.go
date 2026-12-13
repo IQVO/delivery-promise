@@ -76,7 +76,7 @@ func TestAnalyticsConsumerAcknowledgesTheUnprojectedOwnTypesSilently(t *testing.
 	p, dlq := &fakeProjection{}, &fakeDLQ{}
 	c := analyticsConsumer(p, dlq, slog.New(warns))
 	for _, m := range []struct{ entity, name string }{
-		{entityPromise, "PromiseConfirmed"}, {entityPromise, "PromiseAtRisk"}, {entityPromise, "PromiseCancelled"},
+		{entityPromise, "PromiseConfirmed"}, {entityPromise, "PromiseAtRisk"}, {entityPromise, "PromiseRiskCleared"}, {entityPromise, "PromiseCancelled"},
 		{entityPromise, "PromiseReleased"}, {entityPromiseBook, "PromiseBookExhausted"}, {entityPromisePolicy, "PromisePolicyPublished"},
 	} {
 		msg := kafkago.Message{Value: ownEvent(t, m.entity, m.name, "x-1", map[string]any{"promiseId": "x-1"})}
@@ -104,7 +104,7 @@ func TestAnalyticsConsumerCoversEveryPublishedType(t *testing.T) {
 		cloudevents.Type("promise", "PromiseAtRisk"), cloudevents.Type("promise", "PromiseBroken"),
 		cloudevents.Type("promise", "PromiseCancelled"), cloudevents.Type("promise", "PromiseConfirmed"),
 		cloudevents.Type("promise", "PromiseKept"), cloudevents.Type("promise", "PromiseMade"),
-		cloudevents.Type("promise", "PromiseReleased"), cloudevents.Type("promise", "PromiseRevised"),
+		cloudevents.Type("promise", "PromiseReleased"), cloudevents.Type("promise", "PromiseRevised"), cloudevents.Type("promise", "PromiseRiskCleared"),
 		cloudevents.Type("promise", "PromiseUnkeepable"), cloudevents.Type("promisebook", "PromiseBookExhausted"),
 		cloudevents.Type("promisepolicy", "PromisePolicyPublished"),
 	}

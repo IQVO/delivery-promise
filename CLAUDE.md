@@ -2,7 +2,7 @@
 
 harness-template: v4
 
-Retail network, bounded context Delivery Promise (Core, commerce tier). Quotes delivery offers only from a feasible witness path (node cutoff, scheduled departures, delivery wave with room), holds capacity in a PromiseBook until the order is placed or the hold expires, and judges every promise kept or broken. Publishes twelve event types (six integration, six analytics-only), consumes 34 types from eight producers and calls no sibling.
+Retail network, bounded context Delivery Promise (Core, commerce tier). Quotes delivery offers only from a feasible witness path (node cutoff, scheduled departures, delivery wave with room), holds capacity in a PromiseBook until the order is placed or the hold expires, and judges every promise kept or broken. Publishes fourteen event types (seven integration, seven analytics-only), consumes 34 types from eight producers and calls no sibling.
 Design source of truth: IQVO/warehouse-docs `network/model/model.yaml` (context delivery-promise). This service belongs to the retail network, not the warehouse-systems fleet.
 This project is a domain-driven design study, not associated with any company: never name a real company, brand or product in code, comments, ADRs, specs, tests or fixtures (README `## Disclaimer`).
 
@@ -27,7 +27,7 @@ Errors are RFC 9457 problem+json, `type` = slug (ADR 0002 A22): not-found, illeg
 
 ## Events: CloudEvents 1.0 is MANDATORY
 Published: type `com.retailnetwork.commerce.delivery-promise.<promise|promisebook|deliveryoffer|promisepolicy>.<Event>`; source `/retailnetwork/delivery-promise`; dataschema `urn:retailnetwork:delivery-promise:<events|analytics>:<Event>:v1`; subject and Kafka key = aggregate root id.
-Integration (events topic): PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken (cause LATE|LOST|RETURNED), PromiseUnkeepable, PromiseBookExhausted. Analytics only: PromiseMade, PromiseConfirmed, PromiseReleased, PromiseCancelled, DeliveryOfferQuoted, PromisePolicyPublished.
+Integration (events topic): PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken (cause LATE|LOST|RETURNED), PromiseUnkeepable, PromiseRiskCleared, PromiseBookExhausted. Analytics only: PromiseMade, PromiseConfirmed, PromiseReleased, PromiseCancelled, DeliveryOfferQuoted, PromisePolicyPublished, DeliveryRequestAnswered.
 Use internal/adapters/kafka/cloudevents only. Transactional outbox: aggregates + outbox rows in ONE Postgres transaction (MakePromise changes offer, promise and book in one: documented exception, G22). No `warehouse.*` topic, ever.
 Consumed: dispatch on the FULL type (`Handlers` in inbound/kafka/dispatch.go), tolerant decoding, inbox `processed_events`, DLQ `<topic>.dlq`; re-read the producer's AsyncAPI (`git -C ~/warehouse-systems/<producer> show origin/feature/service:apis/asyncapi.yaml`) before changing a consumed shape (ADR 0003).
 A new event: domain struct + apis/asyncapi.yaml + ADR 0004 `type:` line in the SAME commit + encoder payload + golden test (.claude/skills/how-to-add-an-integration-event).

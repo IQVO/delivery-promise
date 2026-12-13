@@ -65,8 +65,8 @@ Feature: Lifecycle rules of the promise
     And the last command published the event "PromiseConfirmed" 2 times
     And the book "N-AUS3:dep-AUS3-1800" holds 0 provisional and 2 confirmed
 
-  Scenario: A group whose hold lapsed is logged, not retried, and the sweeper releases it
-    # the first hold lapses at 14:20, the second lives until 14:30: the placement arrives at 14:26 (hotspot H6)
+  Scenario: An order placed after its hold lapsed gets a live promise
+    # the first hold lapses at 14:20, the second lives until 14:30: the placement arrives at 14:26 (ADR 0033)
     Given I quote 2 of "ci-1001" for postal prefix "787" on the tier NEXT_DAY
     And the NEXT_DAY offer is remembered as "first"
     And a promise exists from the remembered offer "first"
@@ -79,10 +79,29 @@ Feature: Lifecycle rules of the promise
     And the clock advances 11 minutes
     When the order "ord-7" is placed with the promise "p1" as group 1 and the promise "p2" as group 2
     Then the command succeeds
-    And the remembered promise "p1" is PROVISIONAL
-    When the sweeper releases the expired holds
-    Then the remembered promise "p1" is RELEASED
+    And the remembered promise "p1" is CONFIRMED
     And the last command published the event "PromiseReleased" 1 time
+    And the last command published the event "PromiseAtRisk" 1 time
+    And the last command published the event "PromiseRevised" 1 time
+    When the sweeper releases the expired holds
+    Then the remembered promise "p1" is CONFIRMED
+
+  Scenario: An order placed after its hold lapsed with no path left gets an unkeepable answer
+    # the hold lapses at 14:20; by the placement the only stocking node has nothing left (ADR 0033)
+    Given I quote 2 of "ci-1001" for postal prefix "787" on the tier NEXT_DAY
+    And a promise exists from the NEXT_DAY offer
+    And the promise is remembered as "p1"
+    And the clock advances 20 minutes
+    And the listing "lst-1" at the node "N-AUS3" has nothing left of "ci-1001"
+    When the order "ord-7" is placed with the promise "p1" as group 1
+    Then the command succeeds
+    And the remembered promise "p1" is AT_RISK
+    And the last command published the event "PromiseAtRisk" 1 time
+    And the last command published the event "PromiseUnkeepable" 1 time
+    When the order "ord-7" is cancelled
+    Then the command succeeds
+    And the remembered promise "p1" is CANCELLED
+    And the book "N-AUS3:dep-AUS3-1800" holds 0 provisional and 0 confirmed
 
   # ---- CancelPromise -------------------------------------------------------
 
@@ -207,7 +226,7 @@ Feature: Lifecycle rules of the promise
     Then the sweep flagged 0 promises
     And the promise is CONFIRMED
 
-  Scenario: A promise flagged predicted late whose window is still reachable keeps it and is flagged once
+  Scenario: A promise flagged predicted late whose window is still reachable keeps it, is flagged once, and is cleared when the load arrives
     # 16 minutes late at the first leg, the sort dwell and the last-mile allowance still fit before 21:00 on Friday
     Given I quote 2 of "ci-1001" for postal prefix "787" on the tier NEXT_DAY
     And a promise exists from the NEXT_DAY offer
@@ -220,10 +239,12 @@ Feature: Lifecycle rules of the promise
     And the promise has 0 revisions with the reason "PREDICTED_LATE"
     When the sweeper flags the promises predicted late
     Then the sweep flagged 0 promises
+    # a late load that recovers clears the risk (ADR 0034)
     Given the load of the departure "dep-AUS3-1800" arrived at "2026-10-22T20:00:00-05:00"
     And the clock advances 5 minutes
     When the sweeper flags the promises predicted late
-    Then the promise is AT_RISK
+    Then the promise is CONFIRMED
+    And the last command published the event "PromiseRiskCleared" 1 time
 
   Scenario: A promise flagged predicted late whose window can no longer be reached goes to the normal re-promise
     # 12 hours behind at the first leg, the delivery wave of Friday cannot be made by 21:00 any more

@@ -24,6 +24,7 @@ flowchart LR
   P --> ar(["PromiseAtRisk"]):::evt
   P --> rv(["PromiseRevised"]):::evt
   P --> uk(["PromiseUnkeepable"]):::evt
+  P --> rc(["PromiseRiskCleared"]):::evt
   P --> k(["PromiseKept"]):::evt
   P --> br(["PromiseBroken"]):::evt
   P --> rl(["PromiseReleased"]):::evt
@@ -54,7 +55,8 @@ Source: aggregates `internal/domain/{offer,promise,book,policy}`; consumers veri
 | `PromiseConfirmed` | Promise | The order was placed; the hold became confirmed. A repeated confirm raises nothing. | `ConfirmPromise` | none (analytics) |
 | `PromiseReleased` | Promise | A provisional promise's hold expired and was returned (`reason: HOLD_EXPIRED`). | `ReleaseExpiredHolds` | none (analytics: hold leakage) |
 | `PromiseCancelled` | Promise | A confirmed or at-risk promise was cancelled and its confirmed hold returned. | `CancelPromise`, `OnCustomerOrderCancelled` | none (analytics) |
-| `PromiseAtRisk` | Promise | The witness path is no longer feasible (`reason` names why). A signal, not a verdict. | `FlagAtRisk` in `OnDepartureCancelled`, `OnWaveCancelled`, `OnBookingFailed`, `OnBookingMoved`, `OnPackageExceptionRaised`, `OnPackageInductionDeferred`, `OnFulfillmentUnsourceable`; also `FlagPredictedLate`, the clock-driven late-risk sweep, with reason `PREDICTED_LATE` ([ADR 0021](/docs/adr/0021-a-sweep-flags-promises-whose-locked-path-is-running-late)) | customer-ordering |
+| `PromiseAtRisk` | Promise | The witness path is no longer feasible (`reason` names why). A signal, not a verdict. | `FlagAtRisk` in `OnDepartureCancelled`, `OnWaveCancelled`, `OnBookingFailed`, `OnBookingMoved`, `OnPackageExceptionRaised`, `OnPackageInductionDeferred`, `OnFulfillmentUnsourceable`; also `FlagPredictedLate`, the clock-driven late-risk sweep, with reason `PREDICTED_LATE` ([ADR 0021](/docs/adr/0021-a-sweep-flags-promises-whose-locked-path-is-running-late)); and `AdoptLapsed` in `OnCustomerOrderPlaced`, with reason `HOLD_LAPSED`, for an order placed after the hold lapsed ([ADR 0033](/docs/adr/0033-an-order-placed-on-a-lapsed-hold-is-adopted-at-risk)) | customer-ordering |
+| `PromiseRiskCleared` | Promise | A `PREDICTED_LATE` risk no longer holds: the path is intact and no longer late. The promise is CONFIRMED again on the same terms. Never raised for an unkeepable promise. | `ClearRisk` in `FlagPredictedLate` ([ADR 0034](/docs/adr/0034-a-predicted-late-risk-that-recovers-is-cleared)) | none yet |
 | `PromiseRevised` | Promise | The window moved later because the old path broke; carries the previous latest bound and the new terms, node and reason. | `ReviseAtRisk` | customer-ordering, order-sourcing |
 | `PromiseUnkeepable` | Promise | Re-promising found no path at any tier. At most once per promise. | `ReviseAtRisk` | customer-ordering |
 | `PromiseKept` | Promise | Delivered on or before `deliverByLatest`. | `JudgePromise` | customer-ordering, node-performance |

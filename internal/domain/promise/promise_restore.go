@@ -109,6 +109,9 @@ func checkActive(s Snapshot, ordered bool) error {
 	if (s.State == StateAtRisk) != (s.AtRiskReason != "") {
 		return errors.New("atRiskReason is set exactly while AT_RISK")
 	}
+	if s.ReleaseReason != "" && (s.State != StateAtRisk || s.AtRiskReason != ReasonHoldLapsed) {
+		return errors.New("only a promise AT_RISK with HOLD_LAPSED keeps a release reason")
+	}
 	return nil
 }
 

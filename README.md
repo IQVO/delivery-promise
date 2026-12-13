@@ -101,11 +101,11 @@ entity `promise`, `promisebook`, `deliveryoffer` or `promisepolicy`
 (ADR 0004). Published events go through the **transactional outbox**
 (ADR 0005). Contract: [`apis/asyncapi.yaml`](apis/asyncapi.yaml).
 
-**Published** — thirteen events:
+**Published** — fourteen events:
 
 | Topic | Events |
 |---|---|
-| `retailnetwork.delivery-promise.events` (integration) | `PromiseAtRisk`, `PromiseRevised`, `PromiseKept`, `PromiseBroken`, `PromiseUnkeepable`, `PromiseBookExhausted` |
+| `retailnetwork.delivery-promise.events` (integration) | `PromiseAtRisk`, `PromiseRevised`, `PromiseKept`, `PromiseBroken`, `PromiseUnkeepable`, `PromiseRiskCleared` (ADR 0034), `PromiseBookExhausted` |
 | `retailnetwork.delivery-promise.analytics` (analytics only) | `PromiseMade`, `PromiseConfirmed`, `PromiseReleased`, `PromiseCancelled`, `DeliveryOfferQuoted`, `PromisePolicyPublished`, `DeliveryRequestAnswered` (best effort, only with `DELIVERY_REQUEST_FACTS_ENABLED=true`, ADR 0032) |
 
 **Consumed** — 39 event types from eight producer topics (ADR 0003), kept as

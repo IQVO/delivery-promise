@@ -73,7 +73,7 @@ flowchart LR
   cfd["Promise CONFIRMED"]:::agg
   ev3(["PromiseConfirmed"]):::evt
   pl{{"On CustomerOrderPlaced, confirm if still PROVISIONAL"}}:::pol
-  h1["H3 order placed after the hold expired"]:::hot
+  h1["H3 order placed after the hold expired<br/>(resolved: adopted AT_RISK HOLD_LAPSED, ADR 0033)"]:::hot
   sh --> q --> off
   co --> mk --> prm --> ev1
   prm --> ev2
@@ -82,7 +82,7 @@ flowchart LR
   pl -.-> h1
 ```
 
-Hotspot H3: the hold expired before the order was placed. The synchronous confirm in checkout makes a dead promise visible to the caller (`promise-hold-expired`); the reconciling consumer only logs `order placed on a dead promise` and never retries. Hotspot H4: `MakePromise` changes three aggregates (offer, promise, book) in one local transaction: a deliberate exception, because a promise without a hold would break the rule that a promise reserves capacity.
+Hotspot H3: the hold expired before the order was placed. The synchronous confirm in checkout makes a dead promise visible to the caller (`promise-hold-expired`); the reconciling consumer used to only log `order placed on a dead promise`. It now adopts the promise (ADR 0033). `AdoptLapsed` takes a RELEASED promise, or a PROVISIONAL one past its hold (released first), to AT_RISK with reason `HOLD_LAPSED` and raises `PromiseAtRisk`. The revise loop then books capacity again (`PromiseRevised`) or answers `PromiseUnkeepable`. A cancelled or judged promise is still only logged. Hotspot H4: `MakePromise` changes three aggregates (offer, promise, book) in one local transaction: a deliberate exception, because a promise without a hold would break the rule that a promise reserves capacity.
 
 ## Board 3: risk, re-promise and judgement
 
@@ -138,15 +138,21 @@ flowchart LR
   a2["Promise RELEASED + book hold returned"]:::agg
   a3["PromiseBook CLOSED"]:::agg
   a4["Promise AT_RISK, reason PREDICTED_LATE"]:::agg
+  a5["Promise CONFIRMED again<br/>(path no longer late, ADR 0034)"]:::agg
   e2(["PromiseReleased"]):::evt
   e3(["PromiseAtRisk"]):::evt
+  e4(["PromiseRiskCleared"]):::evt
   tick --> c1 --> a1
   tick --> c2 --> a2 --> e2
   tick --> c3 --> a3
   tick --> c4 --> a4 --> e3
+  c4 --> a5 --> e4
   tick --> c5
 ```
 
-The sweeper runs five passes in this order: `ExpireOffers`, `ReleaseExpiredHolds`, `CloseBooks`, `FlagPredictedLate`, `RepriceAtRisk` (`cmd/api/workers.go`, `sweepOnce`). `FlagPredictedLate` runs before `RepriceAtRisk`, so a promise it flags as unreachable is re-promised in the same sweep.
+The sweeper runs five passes in this order: `ExpireOffers`, `ReleaseExpiredHolds`, `CloseBooks`, `FlagPredictedLate`, `RepriceAtRisk` (`cmd/api/workers.go`, `sweepOnce`). `FlagPredictedLate` runs before `RepriceAtRisk`, so a promise it flags as unreachable is re-promised in the same sweep. The same pass also clears risks (ADR 0034). An AT_RISK `PREDICTED_LATE` promise goes back to CONFIRMED with `PromiseRiskCleared` when all of these hold:
+- it is not unkeepable;
+- its witness path is intact;
+- the path is no longer late.
 
 Source for all boards: `internal/application/usecases/*.go`, `cmd/api/workers.go`, `internal/adapters/inbound/kafka/dispatch.go`.

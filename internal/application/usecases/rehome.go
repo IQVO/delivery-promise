@@ -79,7 +79,13 @@ func (s *Service) departureKnown(ctx context.Context, id string) (bool, error) {
 // moveChargeTo holds the confirmed charge on the book of w, releases the
 // promise's current book and re-points the promise at w with the lines netted
 // there (nil keeps the owners).
+//
+// A promise that holds no capacity (ADR 0033) is left to the re-promise, which
+// books on the locked node.
 func (s *Service) moveChargeTo(ctx context.Context, p *promise.Promise, w shared.Witness, lines []shared.Line) error {
+	if !p.HoldsCapacity() {
+		return nil
+	}
 	old, err := s.Books.Get(ctx, book.ID(p.BookID()))
 	if err != nil {
 		return err
