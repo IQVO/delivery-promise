@@ -776,7 +776,7 @@ components:
       title: Promise risk cleared
       summary: A promise flagged PREDICTED_LATE is on time again and back to CONFIRMED.
       contentType: application/cloudevents+json
-      x-no-consumer-reason: "new fact, no sibling consumes it yet; customer-ordering may adopt it to clear its at-risk signal (ADR 0034)"
+      x-no-consumer-reason: "pending: customer-ordering clears its at-risk signal on it; this reason is deleted when its asyncapi declares this type"
       description: '`type` = `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared`; `dataschema` = `urn:retailnetwork:delivery-promise:events:PromiseRiskCleared:v1`;
         subject and key = the promiseId. Topic: retailnetwork.delivery-promise.events. Raised by the late-risk sweep (ADR 0034)
         when an AT_RISK promise flagged PREDICTED_LATE has a witness path that is no longer late (the late load arrived, or
