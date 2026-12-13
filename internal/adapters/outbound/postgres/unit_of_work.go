@@ -32,8 +32,28 @@ func NewUnitOfWork(pool *pgxpool.Pool) *UnitOfWork { return &UnitOfWork{pool: po
 
 // Do implements ports.UnitOfWork.
 func (u *UnitOfWork) Do(ctx context.Context, fn func(ctx context.Context) error) error {
-	if _, ok := pgtx.From(ctx); ok {
-		return fn(ctx)
+	if tx, ok := pgtx.From(ctx); ok {
+		// The joined transaction (the Idempotency-Key middleware's
+		// savepoint) stays whatever state a failed attempt left it in:
+		// a version-1 INSERT unique violation (ports.ErrConcurrentUpdate)
+		// aborts it (SQLSTATE 25P02). Running fn in a savepoint of its own
+		// and rolling that savepoint back on failure heals the statement
+		// context, so every retry of Service.tx re-executes cleanly and a
+		// failed attempt leaves no partial writes for the next one.
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return fmt.Errorf("begin nested unit of work: %w", err)
+		}
+		// Rollback after a successful Commit is a harmless no-op
+		// (pgx.ErrTxClosed); it also covers a panic in fn.
+		defer func() { _ = sp.Rollback(context.WithoutCancel(ctx)) }()
+		if err := fn(pgtx.With(ctx, sp)); err != nil {
+			return err
+		}
+		if err := sp.Commit(ctx); err != nil {
+			return fmt.Errorf("commit nested unit of work: %w", err)
+		}
+		return nil
 	}
 	tx, err := u.pool.Begin(ctx)
 	if err != nil {
