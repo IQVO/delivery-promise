@@ -43,7 +43,7 @@ func (s *Service) flagAtRisk(ctx context.Context, ids []promise.ID, reason strin
 		if err != nil {
 			return nil, err
 		}
-		if p.State() == promise.StateConfirmed {
+		if p.TakesRisk(reason) { // CONFIRMED, or a PREDICTED_LATE flag a real risk replaces (ADR 0034)
 			events, err := p.FlagAtRisk(reason, s.Clock.Now())
 			if err != nil {
 				return nil, err

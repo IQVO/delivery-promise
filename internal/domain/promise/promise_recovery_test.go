@@ -172,3 +172,34 @@ func TestClearRiskRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestASecondRiskReplacesPredictedLate(t *testing.T) {
+	p := predictedLate(t)
+	v := p.Version()
+	eq(t, "takes the new risk", p.TakesRisk("NODE_UNSOURCEABLE"), true)
+	evs := mustEvents(t, 1)(p.FlagAtRisk("NODE_UNSOURCEABLE", t0.Add(2*time.Hour)))
+	if e, ok := evs[0].(PromiseAtRisk); !ok || e.Reason != "NODE_UNSOURCEABLE" {
+		t.Fatalf("event = %#v", evs[0])
+	}
+	eq(t, "state", p.State(), StateAtRisk)
+	eq(t, "reason", p.AtRiskReason(), "NODE_UNSOURCEABLE")
+	eq(t, "version", p.Version(), v+1)
+	if _, err := p.ClearRisk(ReasonPredictedLate, t0.Add(3*time.Hour)); !errors.Is(err, shared.ErrIllegalTransition) {
+		t.Fatalf("the replaced risk is not clearable: %v", err)
+	}
+}
+
+func TestARiskIsNotReplacedOtherwise(t *testing.T) {
+	late := predictedLate(t)
+	eq(t, "the same reason again", late.TakesRisk(ReasonPredictedLate), false)
+	if _, err := late.FlagAtRisk(ReasonPredictedLate, t0.Add(2*time.Hour)); !errors.Is(err, shared.ErrIllegalTransition) {
+		t.Errorf("PREDICTED_LATE again: %v", err)
+	}
+	other := atRisk(t) // DEPARTURE_CANCELLED
+	eq(t, "another risk on a real risk", other.TakesRisk("NODE_UNSOURCEABLE"), false)
+	if _, err := other.FlagAtRisk("NODE_UNSOURCEABLE", t0.Add(2*time.Hour)); !errors.Is(err, shared.ErrIllegalTransition) || other.AtRiskReason() != "DEPARTURE_CANCELLED" {
+		t.Errorf("a real risk is kept: %v", err)
+	}
+	eq(t, "a confirmed promise takes a risk", confirmed(t).TakesRisk("NODE_UNSOURCEABLE"), true)
+	eq(t, "a provisional one does not", provisional(t).TakesRisk("NODE_UNSOURCEABLE"), false)
+}

@@ -61,6 +61,20 @@ func (p *Promise) AdoptLapsed(orderID string, groupNo int, now time.Time) ([]sha
 	return append(events, PromiseAtRisk{Header: p.header(now), PromiseID: p.id, OrderID: orderID, Reason: ReasonHoldLapsed, DetectedAt: shared.UTC(now)}), nil
 }
 
+// TakesRisk reports whether FlagAtRisk with reason applies: a CONFIRMED
+// promise takes any risk, and an AT_RISK one flagged only PREDICTED_LATE takes
+// any other reason, which replaces it. The late-risk sweep clears nothing but
+// PREDICTED_LATE, so it can never clear a real risk away (ADR 0034).
+func (p *Promise) TakesRisk(reason string) bool {
+	switch p.state {
+	case StateConfirmed:
+		return true
+	case StateAtRisk:
+		return p.atRiskReason == ReasonPredictedLate && reason != ReasonPredictedLate
+	}
+	return false
+}
+
 // ClearRisk moves an AT_RISK promise flagged with reason back to CONFIRMED
 // and raises PromiseRiskCleared, when the risk no longer holds (ADR 0034).
 // Only PREDICTED_LATE can be cleared, and never once PromiseUnkeepable was

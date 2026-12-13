@@ -64,5 +64,11 @@ loads catch up within their slack.
 - A promise flagged on a late load that then arrives is CONFIRMED again in the next sweep (`SWEEP_INTERVAL`).
 - A promise can be flagged and cleared more than once if its path keeps going late and recovering. Each flag and each
   clear is an event.
+- A second risk replaces a `PREDICTED_LATE` flag. Suppose a promise is AT_RISK only because its path runs late, and
+  another risk arrives (`NODE_UNSOURCEABLE`, `PACKAGE_EXCEPTION`, `BOOKING_*`, a cancelled departure or wave). FlagAtRisk
+  then takes the new reason and raises `PromiseAtRisk` again, as it does for any new flag. Consumers keep reading the last
+  reason. The clear pass only ever clears `PREDICTED_LATE`, so a real risk whose revise failed is left to the
+  `RepriceAtRisk` sweeper, never cleared away. Any other AT_RISK reason, `HOLD_LAPSED` included, keeps its first reason as
+  before.
 - Until customer-ordering consumes `PromiseRiskCleared`, its at-risk signal for the group stays on after a clear, as it
   did before this decision.

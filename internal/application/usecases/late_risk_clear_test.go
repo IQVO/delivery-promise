@@ -1,8 +1,13 @@
 package usecases_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 
+	"github.com/claudioed/delivery-promise/internal/application/ports"
+	"github.com/claudioed/delivery-promise/internal/application/usecases"
+	"github.com/claudioed/delivery-promise/internal/domain/policy"
 	"github.com/claudioed/delivery-promise/internal/domain/promise"
 )
 
@@ -96,5 +101,32 @@ func TestACarrierWitnessIsNotClearedByTheSweep(t *testing.T) {
 	e.clock.Set(at(22, 19, 55))
 	e.flagLate(100)
 	eq(t, "state", e.state(id), "AT_RISK")
+	eq(t, "no clear", count(e.eventNames(), "PromiseRiskCleared"), 0)
+}
+
+// failingPolicies fails the policy read the re-promise needs, standing in for
+// a transient failure of the revise that follows a risk.
+type failingPolicies struct{ ports.PolicyRepository }
+
+func (failingPolicies) Current(context.Context) (*policy.Policy, error) {
+	return nil, errors.New("policy store unavailable")
+}
+
+func TestASecondRiskOnAPredictedLatePromiseIsNotClearedAway(t *testing.T) {
+	e, _, id := flaggedAtPickup(t)
+	e.seedSecondFulfillmentCenter()
+	real := e.svc.Policies
+	e.svc.Policies = failingPolicies{real} // the revise after the risk fails; the sweeper would retry
+	must(t, e.svc.OnFulfillmentUnsourceable(ctx, e.meta("FulfillmentUnsourceable"), usecases.FulfillmentUnsourceable{
+		AssignmentID: "asg-1", OrderID: "ord-1", GroupNo: 1, PromiseID: id,
+	}))
+	e.svc.Policies = real
+	eq(t, "reason replaced", e.reason(id), usecases.ReasonNodeUnsourceable)
+	eq(t, "the new risk is announced", count(e.eventNames(), "PromiseAtRisk"), 2)
+	e.arrived("ld-1", "dep-AUS3-1800", "N-SAU1", at(22, 19, 50))
+	e.clock.Set(at(22, 19, 55))
+	e.flagLate(100)
+	eq(t, "still at risk", e.state(id), "AT_RISK")
+	eq(t, "for the real risk", e.reason(id), usecases.ReasonNodeUnsourceable)
 	eq(t, "no clear", count(e.eventNames(), "PromiseRiskCleared"), 0)
 }
