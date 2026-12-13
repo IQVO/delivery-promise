@@ -44,3 +44,5 @@ The decisions of `delivery-promise`, in the order they were taken. The ADR bodie
 | [0030](./0030-promise-coverage-per-region-in-the-quote-conversion-report.md) | Promise coverage per region in the quote-conversion report | Accepted (2026-11-18) |
 | [0031](./0031-every-problem-type-has-a-replay-class.md) | Every problem type has a replay class; a retryable refusal is not stored under its Idempotency-Key | Accepted (2026-11-18) |
 | [0032](./0032-request-level-promise-coverage-from-a-best-effort-fact.md) | Request-level promise coverage from a best-effort fact | Accepted (2026-11-19) |
+| [0033](./0033-an-order-placed-on-a-lapsed-hold-is-adopted-at-risk.md) | An order placed on a lapsed hold is adopted at risk | Accepted (2026-12-13) |
+| [0034](./0034-a-predicted-late-risk-that-recovers-is-cleared.md) | A predicted-late risk that recovers is cleared | Accepted (2026-12-13) |
