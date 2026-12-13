@@ -56,7 +56,7 @@ func (s *Service) placeOnPromise(ctx context.Context, p *promise.Promise, orderI
 
 // clearRecoveredLate is the second half of the late-risk sweep (ADR 0034): it
 // pages through the AT_RISK promises and moves back to CONFIRMED each one
-// flagged PREDICTED_LATE, not unkeepable, whose witness path is intact and no
+// flagged PREDICTED_LATE whose witness path is intact and no
 // longer late. It returns how many it cleared.
 func (s *Service) clearRecoveredLate(ctx context.Context, v *pathView, limit int) (int, error) {
 	cleared := 0
@@ -123,7 +123,7 @@ func (s *Service) clearIfRecovered(ctx context.Context, v *pathView, id promise.
 }
 
 func clearable(p *promise.Promise) bool {
-	return p.State() == promise.StateAtRisk && p.AtRiskReason() == ReasonPredictedLate && !p.Unkeepable() && p.Witness().CarrierID == ""
+	return p.State() == promise.StateAtRisk && p.AtRiskReason() == ReasonPredictedLate && p.Witness().CarrierID == ""
 }
 
 // intact says every departure the witness names is still scheduled and not

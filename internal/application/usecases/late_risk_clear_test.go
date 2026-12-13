@@ -81,3 +81,20 @@ func TestClearingPagesThroughEveryRecoveredPromise(t *testing.T) {
 	eq(t, "every one cleared with a page of one", count(e.eventNames(), "PromiseRiskCleared"), 3)
 	eq(t, "metric", counter.cleared, 3)
 }
+
+// A carrier-handoff witness (ADR 0026) is never judged by the late-risk sweep,
+// so its PREDICTED_LATE flag is not the sweep's to clear either.
+func TestACarrierWitnessIsNotClearedByTheSweep(t *testing.T) {
+	e, _, id := flaggedAtPickup(t)
+	p, err := e.store.Promises().Get(ctx, promise.ID(id))
+	must(t, err)
+	w := p.Witness()
+	w.DeliveryWaveID, w.CarrierID, w.HandoffNodeID = "", "CAR-1", "N-DAU1"
+	must(t, p.Rehome(w, p.BookID(), nil))
+	must(t, e.store.Promises().Save(ctx, p))
+	e.arrived("ld-1", "dep-AUS3-1800", "N-SAU1", at(22, 19, 50))
+	e.clock.Set(at(22, 19, 55))
+	e.flagLate(100)
+	eq(t, "state", e.state(id), "AT_RISK")
+	eq(t, "no clear", count(e.eventNames(), "PromiseRiskCleared"), 0)
+}
