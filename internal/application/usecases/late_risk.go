@@ -13,7 +13,8 @@ import (
 // the CONFIRMED promises, limit per page, and flags AT_RISK with the reason
 // PREDICTED_LATE every promise whose witness path has a departure past its
 // expected arrival (the timetable plus the F2 measured-transit adjustment) and
-// a grace of search.LateRiskGrace, with no DepartureArrival row. It returns how
+// a grace of search.LateRiskGrace, with no DepartureArrival row; then it clears
+// the PREDICTED_LATE promises whose path is no longer late (ADR 0034). It returns how
 // many promises it flagged. A failure on one promise is logged and the pass
 // goes on; the error returned is the one that stopped the paging.
 func (s *Service) FlagPredictedLate(ctx context.Context, limit int) (int, error) {
@@ -44,6 +45,11 @@ func (s *Service) FlagPredictedLate(ctx context.Context, limit int) (int, error)
 			break
 		}
 		after = ids[len(ids)-1]
+	}
+	if ctx.Err() == nil {
+		if _, err := s.clearRecoveredLate(ctx, v, limit); err != nil {
+			return flagged, err
+		}
 	}
 	return flagged, ctx.Err()
 }

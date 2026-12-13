@@ -31,3 +31,14 @@ type LateRiskMetrics interface {
 	// and so could not feed the DepartureArrival model.
 	DepartureArrivalIgnored(ctx context.Context)
 }
+
+// RecoveryMetrics counts the promises taken back into the revise loop and the
+// risks cleared (ADR 0033, ADR 0034). A LateRiskMetrics that also implements
+// it records them; otherwise nothing is recorded.
+type RecoveryMetrics interface {
+	// LapsedHoldAdopted counts an order placed on a promise whose hold lapsed,
+	// adopted AT_RISK with the reason HOLD_LAPSED.
+	LapsedHoldAdopted(ctx context.Context)
+	// PredictedLateCleared counts a PREDICTED_LATE promise found on time again.
+	PredictedLateCleared(ctx context.Context)
+}

@@ -27,9 +27,14 @@ const (
 type LateRiskMetrics struct {
 	flagged metric.Int64Counter
 	ignored metric.Int64Counter
+	adopted metric.Int64Counter
+	cleared metric.Int64Counter
 }
 
-var _ ports.LateRiskMetrics = (*LateRiskMetrics)(nil)
+var (
+	_ ports.LateRiskMetrics = (*LateRiskMetrics)(nil)
+	_ ports.RecoveryMetrics = (*LateRiskMetrics)(nil)
+)
 
 // NewLateRiskMetrics registers the two counters. Call it after Setup so the
 // instruments bind to the real MeterProvider.
@@ -45,7 +50,17 @@ func NewLateRiskMetrics() (*LateRiskMetrics, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &LateRiskMetrics{flagged: flagged, ignored: ignored}, nil
+	adopted, err := meter.Int64Counter("deliverypromise.lapsed_hold.adopted",
+		metric.WithDescription("Orders placed on a promise whose hold lapsed, adopted AT_RISK with HOLD_LAPSED (ADR 0033)."), metric.WithUnit("{promise}"))
+	if err != nil {
+		return nil, err
+	}
+	cleared, err := meter.Int64Counter("deliverypromise.predicted_late.cleared",
+		metric.WithDescription("PREDICTED_LATE promises the late-risk sweep found on time again and CONFIRMED (ADR 0034)."), metric.WithUnit("{promise}"))
+	if err != nil {
+		return nil, err
+	}
+	return &LateRiskMetrics{flagged: flagged, ignored: ignored, adopted: adopted, cleared: cleared}, nil
 }
 
 // PredictedLateFlagged counts a promise flagged PREDICTED_LATE.
@@ -53,3 +68,9 @@ func (m *LateRiskMetrics) PredictedLateFlagged(ctx context.Context) { m.flagged.
 
 // DepartureArrivalIgnored counts a LoadArrived without a departureId.
 func (m *LateRiskMetrics) DepartureArrivalIgnored(ctx context.Context) { m.ignored.Add(ctx, 1) }
+
+// LapsedHoldAdopted counts an order adopted on a lapsed hold (ADR 0033).
+func (m *LateRiskMetrics) LapsedHoldAdopted(ctx context.Context) { m.adopted.Add(ctx, 1) }
+
+// PredictedLateCleared counts a PREDICTED_LATE risk cleared (ADR 0034).
+func (m *LateRiskMetrics) PredictedLateCleared(ctx context.Context) { m.cleared.Add(ctx, 1) }

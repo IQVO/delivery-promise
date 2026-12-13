@@ -2,7 +2,6 @@ package usecases
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/claudioed/delivery-promise/internal/application/readmodel"
@@ -130,9 +129,13 @@ func (s *Service) OnPackageException(ctx context.Context, m Meta, e PackageExcep
 
 // OnCustomerOrderPlaced is the reconciling ConfirmPromise (E7): the synchronous
 // confirm normally ran already and this is a no-op; a promise still PROVISIONAL
-// inside its hold is confirmed. A dead hold is logged, never retried.
+// inside its hold is confirmed. A promise whose hold lapsed is adopted AT_RISK
+// with the reason HOLD_LAPSED and revised after the commit, which books
+// capacity again or raises PromiseUnkeepable (ADR 0033). Any other dead
+// promise (cancelled, judged) is logged, never retried.
 func (s *Service) OnCustomerOrderPlaced(ctx context.Context, m Meta, e CustomerOrderPlaced) error {
-	return s.project(ctx, m, func(ctx context.Context) error {
+	return s.consume(ctx, m, func(ctx context.Context) ([]promise.ID, error) {
+		var adopted []promise.ID
 		for _, g := range e.Groups {
 			p, err := s.Promises.Get(ctx, promise.ID(g.PromiseID))
 			if notFound(err) {
@@ -140,18 +143,17 @@ func (s *Service) OnCustomerOrderPlaced(ctx context.Context, m Meta, e CustomerO
 				continue
 			}
 			if err != nil {
-				return err
+				return nil, err
 			}
-			err = s.confirm(ctx, p, e.OrderID, g.GroupNo)
-			if errors.Is(err, promise.ErrPromiseHoldExpired) || errors.Is(err, promise.ErrPromiseClosed) {
-				s.Logger.WarnContext(ctx, "order placed on a dead promise", "orderId", sanitizeLog(e.OrderID), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeErr(err))
-				continue
-			}
+			revise, err := s.placeOnPromise(ctx, p, e.OrderID, g.GroupNo)
 			if err != nil {
-				return err
+				return nil, err
+			}
+			if revise {
+				adopted = append(adopted, p.ID())
 			}
 		}
-		return nil
+		return adopted, nil
 	})
 }
 

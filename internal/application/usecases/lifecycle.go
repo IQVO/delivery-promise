@@ -112,6 +112,9 @@ func (s *Service) cancel(ctx context.Context, p *promise.Promise, reason string)
 	if err != nil {
 		return err
 	}
+	if !p.HoldsCapacity() { // adopted after its hold lapsed and never re-booked (ADR 0033)
+		return s.saveAll(ctx, p, nil, events)
+	}
 	b, err := s.Books.Get(ctx, book.ID(p.BookID()))
 	if err != nil {
 		return err
