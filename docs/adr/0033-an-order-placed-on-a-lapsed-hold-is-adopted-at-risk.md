@@ -37,8 +37,12 @@ A new promise command, `AdoptLapsed(orderId, groupNo, now)`, is allowed from two
 The PROVISIONAL promise is released first, in the same unit of work. The use case calls the release (`PromiseReleased`,
 the provisional unit goes back to its book) and saves before it adopts, because each Save takes the next version only.
 
-`AdoptLapsed` then does three things:
+`AdoptLapsed` then does four things:
 - sets the order and group;
+- records `confirmedAt` as the adoption instant. Stock netting (ADR 0015, `ConfirmedHolds`) then counts the order's units
+  until a listing figure newer than that instant plus the reservation lag lands. Without it, netting would fall back to
+  `holdExpiresAt`, an instant before the order existed, and a figure computed before the warehouse reserved the order
+  would be trusted;
 - moves the promise to AT_RISK with reason `HOLD_LAPSED`;
 - raises `PromiseAtRisk`.
 

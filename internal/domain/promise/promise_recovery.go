@@ -54,7 +54,9 @@ func (p *Promise) AdoptLapsed(orderID string, groupNo int, now time.Time) ([]sha
 		}
 		return nil, p.illegal("AdoptLapsed")
 	}
-	p.state, p.orderID, p.groupNo, p.atRiskReason = StateAtRisk, orderID, groupNo, ReasonHoldLapsed
+	// confirmedAt is when the order was taken in, so the stock figures older
+	// than it plus the reservation lag keep netting the order (ADR 0015).
+	p.state, p.orderID, p.groupNo, p.atRiskReason, p.confirmedAt = StateAtRisk, orderID, groupNo, ReasonHoldLapsed, shared.UTC(now)
 	p.version++
 	return append(events, PromiseAtRisk{Header: p.header(now), PromiseID: p.id, OrderID: orderID, Reason: ReasonHoldLapsed, DetectedAt: shared.UTC(now)}), nil
 }

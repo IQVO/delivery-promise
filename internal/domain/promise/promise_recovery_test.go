@@ -27,9 +27,12 @@ func TestAdoptLapsedFromAReleasedHold(t *testing.T) {
 	eq(t, "group", p.GroupNo(), 2)
 	eq(t, "version", p.Version(), v+1)
 	eq(t, "holds capacity", p.HoldsCapacity(), false)
-	if _, err := Restore(p.Snapshot()); err != nil {
+	eqTime(t, "confirmedAt is when the order was taken in", p.ConfirmedAt(), t0.Add(2*time.Hour))
+	got, err := Restore(p.Snapshot())
+	if err != nil {
 		t.Fatalf("adopted promise does not restore: %v", err)
 	}
+	eqTime(t, "restored confirmedAt", got.ConfirmedAt(), t0.Add(2*time.Hour))
 }
 
 func TestAdoptLapsedReleasesAProvisionalPastItsHoldFirst(t *testing.T) {
