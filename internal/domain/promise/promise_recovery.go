@@ -50,7 +50,7 @@ func (p *Promise) AdoptLapsed(orderID string, groupNo int, now time.Time) ([]sha
 	}
 	if p.state != StateReleased || p.releaseReason != ReleaseHoldExpired {
 		if err := p.closed(); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("AdoptLapsed: %w", err)
 		}
 		return nil, p.illegal("AdoptLapsed")
 	}

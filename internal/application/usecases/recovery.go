@@ -38,7 +38,7 @@ func (s *Service) placeOnPromise(ctx context.Context, p *promise.Promise, orderI
 	}
 	events, adoptErr := p.AdoptLapsed(orderID, groupNo, s.Clock.Now())
 	if errors.Is(adoptErr, promise.ErrPromiseClosed) || errors.Is(adoptErr, shared.ErrIllegalTransition) {
-		s.Logger.WarnContext(ctx, "order placed on a dead promise", "orderId", sanitizeLog(orderID), "promiseId", sanitizeLog(string(p.ID())), "error", sanitizeErr(err))
+		s.Logger.WarnContext(ctx, "order placed on a dead promise", "orderId", sanitizeLog(orderID), "promiseId", sanitizeLog(string(p.ID())), "error", sanitizeErr(adoptErr))
 		return false, nil
 	}
 	if adoptErr != nil || len(events) == 0 {

@@ -1,6 +1,9 @@
 package usecases_test
 
 import (
+	"bytes"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +76,21 @@ func TestAnOrderOnACancelledPromiseIsStillOnlyLogged(t *testing.T) {
 	got, _ := e.svc.GetPromise(ctx, p.PromiseID)
 	eq(t, "still cancelled", got.State, "CANCELLED")
 	eq(t, "no risk raised", count(e.eventNames(), "PromiseAtRisk"), 0)
+}
+
+func TestTheDeadPromiseWarningSaysWhyTheAdoptionWasRefused(t *testing.T) {
+	e := newEnv(t)
+	var logs bytes.Buffer
+	e.svc.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	p := e.make(offerOf(t, e.quote(), "NEXT_DAY").OfferID).Promise
+	_, err := e.svc.ConfirmPromise(ctx, p.PromiseID, "ord-1", 1)
+	must(t, err)
+	must(t, e.svc.CancelPromises(ctx, "ord-1", nil, "CUSTOMER_REQUEST"))
+	must(t, e.svc.OnCustomerOrderPlaced(ctx, e.meta("CustomerOrderPlaced"), usecases.CustomerOrderPlaced{OrderID: "ord-2", Groups: []usecases.OrderGroup{{GroupNo: 1, PromiseID: p.PromiseID}}}))
+	line := logs.String()
+	if !strings.Contains(line, "order placed on a dead promise") || !strings.Contains(line, "AdoptLapsed") {
+		t.Fatalf("the warning names the confirm error, not the refused adoption: %s", line)
+	}
 }
 
 func TestAnAdoptedPromiseWithNoPathIsUnkeepableAndCancelsWithoutCapacity(t *testing.T) {
