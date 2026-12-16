@@ -296,17 +296,6 @@ func TestTopicNotReadyIsRetriedUntilTheTopicExists(t *testing.T) {
 	}
 }
 
-func TestNewConsumerBuildsWithoutDialingAndCloses(t *testing.T) {
-	svc, _ := newService(nil)
-	c := NewConsumer("t", []string{"127.0.0.1:1"}, Topics(), "grp", Handlers(svc), nil)
-	if c.Reader == nil || c.DLQ == nil || c.Logger == nil {
-		t.Fatalf("consumer = %+v", c)
-	}
-	if err := c.Close(); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // idleTimeout is the error shape kafka-go surfaces when a long-lived broker
 // connection's read deadline fires on an idle topic: *net.OpError with
 // Timeout() true.

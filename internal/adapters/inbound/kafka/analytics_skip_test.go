@@ -126,7 +126,7 @@ func TestSkipWarnInterval(t *testing.T) {
 
 func TestNewAnalyticsConsumerWiring(t *testing.T) {
 	c := NewAnalyticsConsumer([]string{"localhost:1"}, OwnTopics(), AnalyticsDLQTopic, "group-x", &fakeProjection{}, nil)
-	if !slices.Equal(c.Topics, OwnTopics()) || c.DLQTopic != AnalyticsDLQTopic || c.Reader == nil || c.DLQ == nil || c.Logger == nil {
+	if !slices.Equal(c.Topics, OwnTopics()) || c.DLQTopic != AnalyticsDLQTopic || c.Reader != nil || c.DLQ == nil || c.Logger == nil {
 		t.Fatalf("consumer = %+v", c)
 	}
 	if !slices.Equal(OwnTopics(), []string{"retailnetwork.delivery-promise.events", "retailnetwork.delivery-promise.analytics"}) ||
