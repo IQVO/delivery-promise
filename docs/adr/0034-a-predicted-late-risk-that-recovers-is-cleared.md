@@ -49,8 +49,8 @@ The event is `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCle
 - dataschema `urn:retailnetwork:delivery-promise:events:PromiseRiskCleared:v1`;
 - data `{promiseId, orderId, groupNo, clearedReason, clearedAt}`.
 
-It is in the ADR 0004 catalogue and in `apis/asyncapi.yaml` with `x-no-consumer-reason`. A customer-ordering consumer
-that clears its at-risk signal is a separate follow-up in that context. The analytics projector acknowledges the event
+It is in the ADR 0004 catalogue and in `apis/asyncapi.yaml`. customer-ordering consumes it and clears its at-risk
+signal. The analytics projector acknowledges the event
 without projecting it.
 
 ### 4. Metric

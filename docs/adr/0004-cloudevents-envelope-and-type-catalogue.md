@@ -50,7 +50,7 @@ type: com.retailnetwork.commerce.delivery-promise.deliveryrequest.DeliveryReques
 | `PromiseReleased` | analytics | `promiseId` | ReleaseExpiredHolds released a hold | analytics only |
 | `PromiseCancelled` | analytics | `promiseId` | CancelPromise on CustomerOrderCancelled | analytics only |
 | `PromiseUnkeepable` | events | `promiseId` | RevisePromise found no path at any tier (E9) | customer-ordering |
-| `PromiseRiskCleared` | events | `promiseId` | the late-risk sweep found a PREDICTED_LATE promise on time again (ADR 0034) | none yet |
+| `PromiseRiskCleared` | events | `promiseId` | the late-risk sweep found a PREDICTED_LATE promise on time again (ADR 0034) | customer-ordering |
 | `PromiseBookExhausted` | events | `bookId` | a hold made `provisional + confirmed = share` | order-sourcing |
 | `DeliveryOfferQuoted` | analytics | `offerId` | QuoteDeliveryOffers persisted an offer (one event per offer) | analytics only |
 | `PromisePolicyPublished` | analytics | `policyVersion` | PublishPromisePolicy is saved (G19) | analytics only |
