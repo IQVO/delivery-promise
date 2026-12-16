@@ -37,8 +37,8 @@ duration logs a warning and uses the default.
 
 1. Validate the environment. 2. Run the embedded migrations and ping Postgres, both with
 exponential backoff (5 attempts, 1 + 2 + 4 + 8 s). 3. Start the consumer, the sweeper and
-the outbox relay (none dials at construction; a broker that is down only makes fetches
-and sends fail until it is back). 4. Serve.
+the outbox relay (none dials at construction; the consumer builds its reader and joins its group only once all of its topics
+exist, ADR 0035, and a broker that is down only makes the wait, fetches and sends retry until it is back). 4. Serve.
 
 On SIGINT/SIGTERM: `/readyz` flips to 503 `not_ready`, wait `SHUTDOWN_DRAIN_DELAY`, drain
 HTTP (10 s), stop and await the consumer and the sweeper (10 s), stop and await the
