@@ -46,3 +46,4 @@ The decisions of `delivery-promise`, in the order they were taken. The ADR bodie
 | [0032](./0032-request-level-promise-coverage-from-a-best-effort-fact.md) | Request-level promise coverage from a best-effort fact | Accepted (2026-11-19) |
 | [0033](./0033-an-order-placed-on-a-lapsed-hold-is-adopted-at-risk.md) | An order placed on a lapsed hold is adopted at risk | Accepted (2026-12-13) |
 | [0034](./0034-a-predicted-late-risk-that-recovers-is-cleared.md) | A predicted-late risk that recovers is cleared | Accepted (2026-12-13) |
+| [0035](./0035-consumers-wait-for-their-topics-before-joining.md) | the two Kafka group consumers wait for their topics to exist before building their reader and joining their group (kafka-go joins inside `NewReader`; a topic missing then is never picked up): metadata poll, 250 ms to 5 s backoff, no upper bound, never creates the topic, `/readyz` unchanged; red-first integration test | Accepted (2026-12-14) |
