@@ -129,13 +129,19 @@ func orDefault(v, def int) int {
 	return v
 }
 
-// parseLocalTime reads "HH:mm" into minutes since midnight.
+// parseLocalTime reads "HH:mm" (the OrderDeadline pattern of apis/openapi.yaml, two digits each: no sign, no blanks)
+// into minutes since midnight.
 func parseLocalTime(s string) (int, error) {
 	h, m, ok := strings.Cut(s, ":")
 	hh, herr := strconv.Atoi(h)
 	mm, merr := strconv.Atoi(m)
-	if !ok || len(h) != 2 || len(m) != 2 || herr != nil || merr != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 {
+	if !ok || !twoDigits(h) || !twoDigits(m) || herr != nil || merr != nil || hh > 23 || mm > 59 {
 		return 0, shared.Invalid("localTime %q is not HH:mm", s)
 	}
 	return hh*60 + mm, nil
+}
+
+// twoDigits reports whether s is exactly two ASCII digits (strconv.Atoi alone would also take "+1" and "-1").
+func twoDigits(s string) bool {
+	return len(s) == 2 && s[0] >= '0' && s[0] <= '9' && s[1] >= '0' && s[1] <= '9'
 }
