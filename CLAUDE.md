@@ -7,7 +7,7 @@ Design source of truth: IQVO/warehouse-docs `network/model/model.yaml` (context 
 This project is a domain-driven design study, not associated with any company: never name a real company, brand or product in code, comments, ADRs, specs, tests or fixtures (README `## Disclaimer`).
 
 ## Commands
-`make check` (fmt, vet, build, lint, unit + handler + BDD; the pre-push gate), `make coverage` (>= 90% over internal/domain + internal/application), `make mutation` (gremlins once per internal/domain/<pkg>, thresholds efficacy 75 / mutant-coverage 90, below the weakest measured package: search 77.78 / 95.19),
+`make check` (fmt, vet, build, lint, unit + handler + BDD; the pre-push gate), `make coverage` (>= 90% over internal/domain + internal/application), `make mutation` (gremlins once per internal/domain/<pkg> except shared, plus internal/analytics/report and internal/application/requestfacts; thresholds efficacy 87 / mutant-coverage 94 in .gremlins.yaml, below the weakest gated package, search 90.48 / 96.92),
 `make arch-test`, `make integration` (testcontainers Postgres + Kafka, needs Docker; build tag `integration`), `make vuln`. Lint: `golangci-lint run --allow-parallel-runners ./...`.
 Guides: `python3 scripts/harness/repo_lint.py`, `python3 scripts/harness/guide_lint.py` must stay clean. Never gate a commit on a piped command; run the integration suite as a background job writing to a file.
 
