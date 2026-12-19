@@ -40,7 +40,8 @@
 | `TestPagesConcatenateToTheFullListProp` | `internal/adapters/inbound/http/page` | TestPagesConcatenateToTheFullListProp: walking a keyset-ordered collection page by page returns every row once, in order, never more than `limit` per page, and ends on a page without a cursor. |
 | `TestLimitProp` | `internal/adapters/inbound/http/page` | TestLimitProp: Limit accepts exactly the integers 1..MaxLimit and rejects everything else. |
 | `TestRedeliveryChangesNothingProp` | `internal/adapters/inbound/kafka` | TestRedeliveryChangesNothingProp: the topics are at-least-once. Any sequence of consumed topology events, with messages redelivered later in any order and any number of times (a stale NodeActivated after a NodeSuspended, say), lea |
-| `TestOfferLifecycleModelProp` | `internal/domain/offer` | TestOfferLifecycleModelProp: a QUOTED offer is consumed only before it expires, expired only from expiresAt on, never both and never again; a refused call changes nothing and the persisted form always restores. |
+| `TestOfferLifecycleModelProp` (+ `...Coverage`) | `internal/domain/offer` | Model-based: a QUOTED offer is consumed only before it expires, expired only from expiresAt on, never both and never again; a refused call changes nothing, the closing instant is recorded, Quotable is observed around the expiry, New raises exactly one DeliveryOfferQuoted carrying the quote, and the persisted form always restores. |
+| `TestNewAcceptsExactlyTheBoundedQuotesProp` | `internal/domain/offer` | New accepts a quote exactly when the policy version is 1..64 characters, the group 1..100 and the expiry after now and no later than now + TTL or the latest meetable instant; a refusal names its error and builds nothing. |
 | `TestClockRoundTripProp` | `internal/domain/calendar` | TestClockRoundTripProp: Clock and ParseClock are inverse on every minute of the day. |
 | `TestBusinessTimeArithmeticProp` | `internal/domain/calendar` | TestBusinessTimeArithmeticProp: with operating time as the only clock, - AddBusinessMinutes(from, n) is never before from and the operating minutes in [from, result) are exactly n; - it is additive: adding a then b (b >= 1) equals |
 | `TestDaysBetweenProp` | `internal/domain/calendar` | TestDaysBetweenProp: whole local calendar days are antisymmetric and additive along a chain of instants. |
@@ -54,18 +55,69 @@
 | `TestChooseCarrierProp` | `internal/domain/search` | TestChooseCarrierProp: the chosen option is the best by propBetterCarrier, the input order is irrelevant, the input is not modified, and 0 or more than four options choose nothing. |
 | `TestExpectedArrivalIsOneSidedProp` | `internal/domain/search` | TestExpectedArrivalIsOneSidedProp: a measured transit never promises earlier than the timetable, an adjusted arrival is exactly the timetable plus the extra measured minutes, and a pair with no measurement is never adjusted. |
 | `TestHandicapProp` | `internal/domain/search` | TestHandicapProp: grade A, PROVISIONAL and no scorecard add nothing; B stretches the handling by a quarter, rounded up, and never shortens it; C and D skip one and two pickups and keep the handling. |
-| `TestBookCapacityLedgerProp` | `internal/domain/book` | TestBookCapacityLedgerProp drives a book through arbitrary holds, confirmations, releases and closes. |
+| `TestBookCapacityLedgerProp` (+ `...Coverage`) | `internal/domain/book` | Model-based (two-counter ledger): every accepted hold, confirm, release and close moves the counters, state, closedAt and version as the model says (the hold that fills the book raises exactly one PromiseBookExhausted with the share), every refusal names its error and changes nothing, the book always restores. |
+| `TestOpenAcceptsExactlyTheDocumentedOpeningsProp` | `internal/domain/book` | Open accepts exactly valid ids, a hold deadline set and not after the cutoff and a share of 1..MaxShare; an opened book is OPEN at version 1 with the whole share as room. |
 | `TestShareProp` | `internal/domain/book` | TestShareProp: the share is the tighter of the two bounds scaled by the percentage and rounded up, at least 1, at most MaxShare, and never shrinks when the percentage grows. |
 | `TestThroughputOrdersProp` | `internal/domain/book` | TestThroughputOrdersProp: a cap carries nothing without a value or a window, at least one order otherwise, never shrinks when the window grows, and a DAY cap never carries more than its own value. |
-| `TestPromiseLifecycleModelProp` | `internal/domain/promise` | TestPromiseLifecycleModelProp drives a promise through arbitrary sequences of every command with a clock that only moves forward, against the transition table written out as an oracle. |
+| `TestPromiseLifecycleModelProp` (+ `...Coverage`) | `internal/domain/promise` | Model-based over all ten commands (malformed inputs and groupNo bounds included) with a forward-only clock: every accepted call raises exactly the events the model builds (payload included), every refusal names its error and changes nothing, the whole getter view matches the model and every state restores. |
 | `TestMakeTermsProp` | `internal/domain/promise` | TestMakeTermsProp: Make accepts exactly the terms the invariants allow (valid tier and basis, NOMINAL only for STANDARD and CONSOLIDATED, shipBy before deliverByEarliest, deliverByEarliest <= deliverByLatest, a hold that is positi |
 | `TestChooseOwnersProp` | `internal/domain/promise` | TestChooseOwnersProp: every line is covered by ONE owner that holds enough stock of its item (never a sum across owners); the operator wins when it covers; otherwise the covering seller with the most stock (ties: lowest ref); the  |
+| `TestPromisedDaysProp` | `internal/domain/requestfact` | No latest delivery is no promise; otherwise the promised days are the local calendar days in the station zone (absent, Local or unknown zone = UTC), counted by a day-by-day walk, never negative, monotone in the latest delivery. |
+| `TestRegionOfProp` | `internal/domain/requestfact` | The region is the first two runes of the prefix (all of it when shorter). |
+| `TestNewReducesExactlyTheDescribableRequestsProp` | `internal/domain/requestfact` | A request is described exactly when its kind, region, items and instant are usable; the fact keeps them (instant in UTC) and the shortest promised days over the options with a latest delivery, whatever their order; its event carries the fact. |
+| `TestAssessPathMatchesItsOracleProp` | `internal/domain/search` | AssessPath equals a plain-walk oracle on any 1-4 leg path (arrived legs, measured slower legs, a sort dwell on every node including the station). |
+| `TestCarrierTransitIsOneSidedProp` | `internal/domain/search` | The carrier leg is the declared transit, pushed later only by a strictly longer measured one (an equal one keeps SCHEDULED). |
+| `TestRankHoldIsTheDocumentedLexicographicOrderProp` | `internal/domain/search` | rankHold is the key-by-key order of ADR 0024 (window end, in region, later pickup, fewer legs, better grade, node id) and antisymmetric. |
+| `TestPromiseServiceModelProp` (+ `...Coverage`) | `internal/application/usecases` | Application model: quote, make, confirm, cancel and the hold/offer sweeps over the in-memory adapters match a model of offers, promises, books and outbox; replaying MakePromise, ConfirmPromise or CancelPromise returns the same answer and publishes nothing; every published event is CloudEvents 1.0 with the right type and subject through the real encoder. |
 | `TestPublishAcceptsExactlyTheBoundedInputsProp` | `internal/domain/policy` | TestPublishAcceptsExactlyTheBoundedInputsProp: Publish accepts an input exactly when every parameter sits in its documented range (an omitted optional one takes its default) and no tier and region carry two deadlines; a refusal is |
 | `TestPastDeadlineProp` | `internal/domain/policy` | TestPastDeadlineProp: the deadline of a tier in a region is the region's own if it has one, else the all-region one; with neither the tier is never past; a minute is past exactly when it is after the deadline. |
 
+## Model-based coverage
+
+Every package under `internal/domain` (and the main use-case service) sorted by the fleet rule's classes
+(A stateful aggregate: model-based; B pure policy/value: Hughes properties; C projection: replay; D decoder: fuzz;
+E nothing to test). Mutation per package: MUTATION.md (`make mutation` gates every row marked "gated").
+
+| Package | Class | Tests | Mutation on PRs |
+|---|---|---|---|
+| `internal/domain/book` (PromiseBook) | A | `TestBookCapacityLedgerProp` + `...Coverage` (upgraded), `TestOpenAcceptsExactlyTheDocumentedOpeningsProp` | gated |
+| `internal/domain/offer` (DeliveryOffer) | A | `TestOfferLifecycleModelProp` + `...Coverage` (upgraded), `TestNewAcceptsExactlyTheBoundedQuotesProp` | gated |
+| `internal/domain/promise` (Promise) | A | `TestPromiseLifecycleModelProp` + `...Coverage` (upgraded) | gated |
+| `internal/domain/policy` (PromisePolicy) | B | a published version is immutable and has no command method (Publish builds version current+1): `TestPublishAcceptsExactlyTheBoundedInputsProp`, `TestPastDeadlineProp` | gated |
+| `internal/domain/calendar` | B + D | `TestClockRoundTripProp`, `TestBusinessTimeArithmeticProp`, `TestDaysBetweenProp`, `FuzzParseClock`, `FuzzParseWeekday` | gated |
+| `internal/domain/search` | B | grouping, calibration, carrier choice and transit, arrival, path lateness, consolidated ranking, handicap properties | gated |
+| `internal/domain/requestfact` | B | `TestPromisedDaysProp`, `TestRegionOfProp`, `TestNewReducesExactlyTheDescribableRequestsProp` (new) | gated |
+| `internal/domain/shared` | B + D | id, text, band, confidence and tier properties; `FuzzValidID`, `FuzzValidPostalPrefixAndTimeZone`, `FuzzConfidenceUnmarshalJSON` | not gated (MUTATION.md: coverage-profile artefact) |
+| `internal/application/usecases` (Service) | application | `TestPromiseServiceModelProp` + `...Coverage` (new) | not in the loop (application layer) |
+
+The wave-1 model tests were audited against section 2 of the rule and upgraded: book (exact PromiseBookExhausted,
+closedAt, the whole getter view, coverage), offer (exact DeliveryOfferQuoted from New, the closing instant, a Quotable
+observe action around the expiry, coverage), promise (exact event payloads instead of names, a malformed input for
+every command, groupNo at its bounds, the whole getter view including judgement and confirmedAt, coverage). Their
+Restore(Snapshot(x)) round trip stays in the invariant action.
+
+Shape notes:
+
+- The domain models run under `t.Repeat` with a `modelCoverage` counter (`model_coverage_test.go` in each class-A
+  package); the `...Coverage` twin asserts every action ran and every non-initial state was reached (book: OPEN_FULL
+  and CLOSED; offer: CONSUMED and EXPIRED; promise: CONFIRMED, AT_RISK, KEPT, BROKEN, RELEASED, CANCELLED). The
+  promise clock moves 0-4 minutes per call and an on-time delivery is drawn three times in four, so that KEPT, the
+  last state a sequence reaches, shows up in every 100-check run (0 misses in 1500 runs; gremlins runs at 100).
+- The application model uses an explicit 5-80 step loop with a weighted menu and an `advance` command that runs the
+  real next legal command (make a QUOTED offer, confirm a PROVISIONAL promise, cancel a CONFIRMED one) with the same
+  postconditions: a uniform `t.Repeat` over random and unknown ids rarely reaches a confirmed-then-cancelled promise.
+  Its coverage twin asserts the created, replayed and refused outcomes of make, confirm and cancel and both sweeps
+  (0 misses in 200 runs).
+- The REST Idempotency-Key middleware is bound to Postgres (it stores the answer inside the request's transaction), so
+  its replay stays with `idempotency_integration_test.go` and `idempotency_replay_classes_integration_test.go`
+  (testcontainers); the application model covers the use cases' own idempotency (MakePromise replays by offer id,
+  ConfirmPromise and CancelPromise no-ops), which is what a client retry without the header reaches.
+- Every new or upgraded property failed and shrank on a hand mutation (22 mutants through `go test -overlay`, the
+  worktree untouched), then the mutation was reverted.
+
 ## Not covered, and why
 
-- `search.Run` (the whole witness-path search) and `requestfact` have example, scenario and BDD tests only; the pure pieces around `Run` (grouping, calibration buffer, carrier choice, measured arrival, handicap) are covered above.
+- `search.Run` (the whole witness-path search) has example, scenario and BDD tests only; the pure pieces around `Run` (grouping, calibration buffer, carrier choice and transit, measured arrival, path lateness, consolidated ranking, handicap) are covered above.
 - REST handlers wired to Postgres (idempotency middleware, transactions, savepoints), the outbox relay and the Kafka run loop: integration tests (testcontainers) cover them; the property tests use the in-memory doubles.
 - The projector's ordering across topics and partitions: not reproducible without a broker.
 
