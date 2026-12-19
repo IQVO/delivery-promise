@@ -196,12 +196,12 @@ jobs:
           go-version-file: go.mod
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-      - name: Mutation testing (every domain package, the analytics read model and the request-fact hand-off)
-        run: |
-          for pkg in ./internal/domain/*/ ./internal/analytics/report/ ./internal/application/requestfacts/; do
-            echo "== gremlins unleash ${pkg%/}"
-            gremlins unleash "${pkg%/}" || exit 1
-          done
+      # make mutation loops gremlins over every internal/domain package but shared
+      # (book, calendar, offer, policy, promise, requestfact, search: the class-A
+      # aggregates book, offer and promise among them), the analytics read model and
+      # the request-fact hand-off; the Makefile list is the single source of truth.
+      - name: Mutation testing (every gated domain package, the analytics read model and the request-fact hand-off)
+        run: make mutation
 
   mutation:
     runs-on: ubuntu-latest
