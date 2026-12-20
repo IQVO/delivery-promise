@@ -275,7 +275,7 @@ npm run lint && npx tsc -b && npm test && npm run build
 make check          # format, vet, build, lint, unit + handler + BDD tests (the pre-push gate)
 make check-fast     # fmt-check, vet, arch-test + changed-package tests (Stop hook)
 make coverage       # >= 90% over internal/domain and internal/application
-make mutation       # gremlins, one run per internal/domain package
+make mutation       # gremlins, one run per internal/domain package but shared, plus analytics/report and application/requestfacts
 make arch-test      # fitness tests
 make integration    # testcontainers Postgres and Kafka (needs Docker)
 make vuln           # govulncheck
@@ -291,7 +291,8 @@ on pre-commit and `make check` on pre-push.
 - BDD acceptance: godog/Gherkin in `features/` (`make bdd`, CI job `bdd`)
 - integration: testcontainers Postgres + Kafka (`make integration`, CI job
   `integration`; needs only Docker)
-- mutation: gremlins per `internal/domain` package (CI job `mutation-fast`;
+- mutation: gremlins per `internal/domain` package except `shared`, plus
+  `internal/analytics/report` and `internal/application/requestfacts` (CI job `mutation-fast`;
   the exhaustive `mutation` job is scheduled)
 - architecture fitness: `internal/architecture` (CI job `arch-test`)
 - API contract lint (CI job `api-lint`), spec/model drift (`drift`,
