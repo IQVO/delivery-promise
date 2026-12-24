@@ -5,8 +5,10 @@
 # CI job, the scheduled exhaustive `mutation` CI job, the `drift` job's
 # coverage-quality check, and the local `make mutation` / `make
 # mutation-full` targets all run with identical settings. Every package
-# under internal/domain/ is run on its own (the loop in the Makefile and in
-# ci.yml), each against the thresholds below.
+# under internal/domain/ but shared, plus internal/analytics/report and
+# internal/application/requestfacts, is run on its own by `make mutation`
+# (the `mutation-fast` CI job runs that target), each against the thresholds
+# below.
 #
 # Mutation testing is the sensor that tells us whether the tests actually
 # ASSERT rather than merely execute. The thresholds below turn it into a
@@ -24,29 +26,33 @@ unleash:
     # gremlins fails when the measured value is <= the threshold
     # (internal/report/report.go in gremlins itself), so a threshold must
     # sit strictly BELOW what the repo meets today. One file serves every
-    # package, so each value is below the WEAKEST package. Measured on
-    # 2026-11-02, measured by a full `make mutation` run (every
-    # internal/domain package) after the assertion-strengthening pass of that
-    # date. search carries one map-iteration-dependent mutant, so its efficacy
-    # oscillates between 87.88% and 88.89% run to run; the efficacy threshold
-    # sits strictly below the lower reading:
+    # package, so each value is below the WEAKEST gated package. The values
+    # MUST be plain numbers: gremlins v0.6.0 reads a quoted value ("87") as
+    # 0, so until 2026-12-19 this gate never failed (search had slipped to
+    # 85.56% efficacy and shared to 91.30% mutator coverage unnoticed).
+    # Measured on 2026-12-19 by `make mutation` (go clean -testcache first),
+    # after the model-based tests of that date (MUTATION.md has before/after):
     #
-    #   package   killed  lived  not-covered  efficacy  mutator-coverage
-    #   shared       70      1       0         98.59%      100.00%
-    #   calendar     73      6       0         92.41%      100.00%
-    #   policy       50      3       0         94.34%      100.00%
-    #   offer        27      2       0         93.10%      100.00%
-    #   book         73      3       0         96.05%      100.00%
-    #   promise     102      1       0         99.03%      100.00%
-    #   search     87-88   11-12     5       87.88-88.89%   95.19%
+    #   package               killed  lived  not-covered  efficacy  mutator-coverage
+    #   book                     73      3       0         96.05%      100.00%
+    #   calendar                 73      6       0         92.41%      100.00%
+    #   offer                    34      0       0        100.00%      100.00%
+    #   policy                   95      3       0         96.94%      100.00%
+    #   promise                 134      1       0         99.26%      100.00%
+    #   requestfact              12      0       0        100.00%      100.00%
+    #   search                  171     18       6         90.48%       96.92%
+    #   analytics/report         91      0       0        100.00%      100.00%
+    #   application/requestfacts 25      0       1        100.00%       96.15%
+    #   shared (not gated)      104      1      10         99.05%       91.30%
     #
-    # Weakest: search (efficacy 88.89%, mutator coverage 95.19%). Its five
+    # Weakest gated: search (efficacy 90.48%, mutator coverage 96.92%); its
     # not-covered mutants sit on constant-folded expressions (9*60, 21*60,
-    # -24*time.Hour) that carry no runtime instruction, so its mutator
-    # coverage cannot reach 100% by testing; the eleven lived mutants left in
-    # search (and the few in the other packages) are equivalent or
-    # message-only mutants (slice bounds that stay safe, Dijkstra equal-key
-    # order, dead conditions, truncation-neutral arithmetic). Raise the
-    # numbers when tests kill more mutants; never lower them.
-    efficacy: "87"
-    mutant-coverage: "94"
+    # -24*time.Hour, 15*time.Minute) that carry no runtime instruction. shared
+    # is left out of `make mutation` (the PR gate) because ten of its mutants
+    # sit on the `case` expressions of two tagless switches that the coverage
+    # profile cannot instrument, capping it at 91.30%; it still runs in
+    # `make mutation-full`. The lived mutants left are equivalent or
+    # message-only (MUTATION.md lists them). Raise the numbers when tests
+    # kill more mutants; never lower them, never quote them.
+    efficacy: 87
+    mutant-coverage: 94

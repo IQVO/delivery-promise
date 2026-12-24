@@ -48,6 +48,8 @@ func (p *Promise) Confirm(orderID string, groupNo int, now time.Time) ([]shared.
 }
 
 // FlagAtRisk moves a CONFIRMED promise to AT_RISK and raises PromiseAtRisk.
+// On a promise AT_RISK only for PREDICTED_LATE, another reason replaces that
+// one and raises PromiseAtRisk again (TakesRisk, ADR 0034).
 func (p *Promise) FlagAtRisk(reason string, now time.Time) ([]shared.Event, error) {
 	if !shared.ValidTextN(reason, shared.MaxReason) {
 		return nil, shared.Invalid("a reason is required")
@@ -55,7 +57,7 @@ func (p *Promise) FlagAtRisk(reason string, now time.Time) ([]shared.Event, erro
 	if err := p.closed(); err != nil {
 		return nil, err
 	}
-	if p.state != StateConfirmed {
+	if !p.TakesRisk(reason) {
 		return nil, p.illegal("FlagPromiseAtRisk")
 	}
 	p.state, p.atRiskReason = StateAtRisk, reason
@@ -134,7 +136,7 @@ func (p *Promise) Revise(in Revising, now time.Time) ([]shared.Event, error) {
 	previous := p.terms.Window.Latest
 	p.revisions = append(p.revisions, Revision{No: len(p.revisions) + 1, PreviousTerms: p.terms, Reason: in.Reason, RevisedAt: shared.UTC(now)})
 	p.terms, p.witness, p.bookID = normTerms(in.Terms), in.Witness.Clone(), in.BookID
-	p.state, p.atRiskReason, p.unkeepable = StateConfirmed, "", false
+	p.state, p.atRiskReason, p.unkeepable, p.releaseReason = StateConfirmed, "", false, ""
 	p.version++
 	return []shared.Event{PromiseRevised{
 		Header: p.header(now), PromiseID: p.id, OrderID: p.orderID, RevisionNo: len(p.revisions), PreviousDeliverByLatest: previous,

@@ -1,0 +1,1169 @@
+{
+  "apiVersion": "warehouse/mcp-primitives/v1",
+  "server": "com.retailnetwork.commerce/delivery-promise",
+  "tools": [
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Estimate the delivery options of up to 50 catalogue items for one destination postal prefix, as a product listing page shows them: per item, in request order, the best option of every requested tier (tier, window start/end with the delivery station's IANA timeZone, basis SCHEDULED, MEASURED or NOMINAL, the optional calibrated confidence from 0 to 1 (absent means unknown, not zero), orderByAt, the latest instant an order still makes that window, and the optional capacityBand AMPLE, TIGHT or SCARCE, the pressure on the capacity book behind that window, omitted when unknown) and the constraints of the tiers without one (DESTINATION_NOT_SERVED or ITEM_QUANTITY_NOT_AVAILABLE for the whole item, otherwise DELIVERY_SLA_UNAVAILABLE, NODE_CAPACITY_EXHAUSTED or PAST_ORDER_DEADLINE per tier). Each item is searched like a one-line quote, but nothing is stored: no offer, no event, no hold. An estimate is advisory and never reserves capacity; only a quote on REST backs a promise. An unknown item is a constraint, not an error; a bad prefix, tier, quantity, duplicate item or more than 50 items fails with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "destinationPostalPrefix": {
+            "type": "string",
+            "description": "the destination postal prefix (never a full address), e.g. 787"
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "description": "the catalogue item id, unique within the request, e.g. ci-1001"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "description": "the units of the item, 1 to 999"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "quantity"
+              ],
+              "additionalProperties": false
+            },
+            "description": "the items to estimate, 1 to 50, each catalogItemId once"
+          },
+          "tiers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "optional subset of SAME_DAY, NEXT_DAY, TWO_DAY, STANDARD; all four when omitted; CONSOLIDATED is quoted on REST and refused here"
+          }
+        },
+        "required": [
+          "destinationPostalPrefix",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "name": "estimate_delivery",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "computedAt": {
+            "type": "string"
+          },
+          "destinationPostalPrefix": {
+            "type": "string"
+          },
+          "estimates": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "options": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tier": {
+                        "type": "string"
+                      },
+                      "window": {
+                        "type": "object",
+                        "properties": {
+                          "start": {
+                            "type": "string"
+                          },
+                          "end": {
+                            "type": "string"
+                          },
+                          "timeZone": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end",
+                          "timeZone"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "basis": {
+                        "type": "string"
+                      },
+                      "confidence": {
+                        "type": [
+                          "null",
+                          "number"
+                        ]
+                      },
+                      "orderByAt": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "capacityBand": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "tier",
+                      "window",
+                      "basis"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "constraints": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "tier": {
+                        "type": "string"
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "code"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "quantity",
+                "options",
+                "constraints"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "computedAt",
+          "destinationPostalPrefix",
+          "estimates"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read the current promise policy: policyVersion (v0 is the built-in default when nothing was published), offerTtlMinutes and holdTtlMinutes, packagesPerOrder, capacitySharePercent, the measured-transit parameters (transitWindowDays of observations kept, transitServiceLevelPercent quoted against a lane's measured transit, minTransitObservations before a lane beats the timetable), the calibration parameters (targetOnTimeProbabilityPercent the share of promises the buffer aims to keep, minCalibrationObservations before a segment is buffered, calibrationWindowDays of judgements kept, maxCalibrationBufferMinutes the cap of the buffer) and the per-tier order deadlines (localTime in the destination region's time zone). Publishing a policy is a REST operation. Read-only; takes no arguments.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "name": "get_current_policy",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "policyVersion": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "offerTtlMinutes": {
+            "type": "integer"
+          },
+          "holdTtlMinutes": {
+            "type": "integer"
+          },
+          "packagesPerOrder": {
+            "type": "integer"
+          },
+          "capacitySharePercent": {
+            "type": "integer"
+          },
+          "transitWindowDays": {
+            "type": "integer"
+          },
+          "transitServiceLevelPercent": {
+            "type": "integer"
+          },
+          "minTransitObservations": {
+            "type": "integer"
+          },
+          "carrierWindowHours": {
+            "type": "integer"
+          },
+          "targetOnTimeProbabilityPercent": {
+            "type": "integer"
+          },
+          "minCalibrationObservations": {
+            "type": "integer"
+          },
+          "calibrationWindowDays": {
+            "type": "integer"
+          },
+          "maxCalibrationBufferMinutes": {
+            "type": "integer"
+          },
+          "orderDeadlines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "tier": {
+                  "type": "string"
+                },
+                "regionId": {
+                  "type": "string"
+                },
+                "localTime": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tier",
+                "localTime"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "publishedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "version",
+          "offerTtlMinutes",
+          "holdTtlMinutes",
+          "packagesPerOrder",
+          "capacitySharePercent",
+          "transitWindowDays",
+          "transitServiceLevelPercent",
+          "minTransitObservations",
+          "carrierWindowHours",
+          "targetOnTimeProbabilityPercent",
+          "minCalibrationObservations",
+          "calibrationWindowDays",
+          "maxCalibrationBufferMinutes",
+          "orderDeadlines",
+          "publishedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one delivery offer in any state (QUOTED, EXPIRED or CONSUMED): its tier, groupNo, destination postal prefix, lines, delivery window (earliest, latest and the delivery station's IANA timeZone, the local calendar of its days), the witness path that proves feasibility (node, pickup departure, legs, delivery wave), basis (SCHEDULED from the timetable, MEASURED when a leg's measured transit pushed the arrival later, or NOMINAL lane times), the optional confidence (0 to 1: the calibrated probability that the quote is kept on time, absent when the service has too few judgements of its segment to say, which is unknown and not zero), the policyVersion it was quoted under, quotedAt/expiresAt, and orderByAt (the latest instant the order can be placed and still make the quoted window, uncapped by the offer TTL). A CONSOLIDATED offer also carries consolidationEligible (a local day or more to merge; absent for other tiers). capacityBand is a quote-time reading that is not stored, so it is omitted here. Offers are kept for a retention period after they expire. Read-only; an unknown offer fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string",
+            "description": "the delivery offer id returned by quote, e.g. off-1"
+          }
+        },
+        "required": [
+          "offerId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_delivery_offer",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "offerId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "groupNo": {
+            "type": "integer"
+          },
+          "destinationPostalPrefix": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "ownerRef": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "earliest": {
+                "type": "string"
+              },
+              "latest": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "earliest",
+              "latest"
+            ],
+            "additionalProperties": false
+          },
+          "witnessPath": {
+            "type": "object",
+            "properties": {
+              "nodeId": {
+                "type": "string"
+              },
+              "pickupDepartureId": {
+                "type": "string"
+              },
+              "legs": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "deliveryWaveId": {
+                "type": "string"
+              },
+              "carrierId": {
+                "type": "string"
+              },
+              "handoffNodeId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nodeId",
+              "legs"
+            ],
+            "additionalProperties": false
+          },
+          "basis": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": [
+              "null",
+              "number"
+            ]
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "quotedAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "orderByAt": {
+            "type": "string"
+          },
+          "capacityBand": {
+            "type": "string"
+          },
+          "consolidationEligible": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "carrierArea": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offerId",
+          "state",
+          "groupNo",
+          "destinationPostalPrefix",
+          "tier",
+          "lines",
+          "window",
+          "witnessPath",
+          "basis",
+          "policyVersion",
+          "quotedAt",
+          "expiresAt",
+          "orderByAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one promise in any state (PROVISIONAL, CONFIRMED, AT_RISK, KEPT, BROKEN, RELEASED or CANCELLED): its terms (tier, shipBy, deliverByEarliest, deliverByLatest, timeZone, basis, the optional calibrated confidence, policyVersion, and for a CONSOLIDATED promise the optional consolidationEligible), the witness path, holdExpiresAt, the revisions that moved it and the final judgement (outcome KEPT or BROKEN, cause, lateByMinutes). A promise is never deleted; terminal states stay readable. Read-only; an unknown promise fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "promiseId": {
+            "type": "string",
+            "description": "the promise id, e.g. prm-1"
+          }
+        },
+        "required": [
+          "promiseId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_promise",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "promiseId": {
+            "type": "string"
+          },
+          "offerId": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "groupNo": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "destinationPostalPrefix": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "ownerRef": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "terms": {
+            "type": "object",
+            "properties": {
+              "tier": {
+                "type": "string"
+              },
+              "shipBy": {
+                "type": "string"
+              },
+              "deliverByEarliest": {
+                "type": "string"
+              },
+              "deliverByLatest": {
+                "type": "string"
+              },
+              "timeZone": {
+                "type": "string"
+              },
+              "basis": {
+                "type": "string"
+              },
+              "confidence": {
+                "type": [
+                  "null",
+                  "number"
+                ]
+              },
+              "policyVersion": {
+                "type": "string"
+              },
+              "consolidationEligible": {
+                "type": [
+                  "null",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "tier",
+              "shipBy",
+              "deliverByEarliest",
+              "deliverByLatest",
+              "basis",
+              "policyVersion"
+            ],
+            "additionalProperties": false
+          },
+          "witnessPath": {
+            "type": "object",
+            "properties": {
+              "nodeId": {
+                "type": "string"
+              },
+              "pickupDepartureId": {
+                "type": "string"
+              },
+              "legs": {
+                "type": [
+                  "null",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                }
+              },
+              "deliveryWaveId": {
+                "type": "string"
+              },
+              "carrierId": {
+                "type": "string"
+              },
+              "handoffNodeId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "nodeId",
+              "legs"
+            ],
+            "additionalProperties": false
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          },
+          "revisions": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "revisionNo": {
+                  "type": "integer"
+                },
+                "previousTerms": {
+                  "type": "object",
+                  "properties": {
+                    "tier": {
+                      "type": "string"
+                    },
+                    "shipBy": {
+                      "type": "string"
+                    },
+                    "deliverByEarliest": {
+                      "type": "string"
+                    },
+                    "deliverByLatest": {
+                      "type": "string"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    },
+                    "policyVersion": {
+                      "type": "string"
+                    },
+                    "consolidationEligible": {
+                      "type": [
+                        "null",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tier",
+                    "shipBy",
+                    "deliverByEarliest",
+                    "deliverByLatest",
+                    "basis",
+                    "policyVersion"
+                  ],
+                  "additionalProperties": false
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "revisedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "revisionNo",
+                "previousTerms",
+                "reason",
+                "revisedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "judgement": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "outcome": {
+                "type": "string"
+              },
+              "deliveredAt": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "lateByMinutes": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "cause": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome"
+            ],
+            "additionalProperties": false
+          },
+          "atRiskReason": {
+            "type": "string"
+          },
+          "cancelReason": {
+            "type": "string"
+          },
+          "releaseReason": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "promiseId",
+          "offerId",
+          "state",
+          "destinationPostalPrefix",
+          "lines",
+          "terms",
+          "witnessPath",
+          "holdExpiresAt",
+          "revisions",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List the capacity ledger books of one fulfillment node whose pickup cutoff falls on one date (YYYY-MM-DD in the node's own time zone), ordered by cutoffAt: one book per cutoff (bookId is nodeId:pickupDepartureId), its OPEN or CLOSED state and its capacity (share, provisional and confirmed holds). Read-only; a malformed node id or date fails with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "description": "the fulfillment node id whose books to list, e.g. N-AUS3"
+          },
+          "date": {
+            "type": "string",
+            "description": "the cutoff date, YYYY-MM-DD, in the node's own time zone"
+          }
+        },
+        "required": [
+          "nodeId",
+          "date"
+        ],
+        "additionalProperties": false
+      },
+      "name": "list_promise_books",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "bookId": {
+                  "type": "string"
+                },
+                "nodeId": {
+                  "type": "string"
+                },
+                "pickupDepartureId": {
+                  "type": "string"
+                },
+                "cutoffAt": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "capacity": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "integer"
+                    },
+                    "provisional": {
+                      "type": "integer"
+                    },
+                    "confirmed": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "share",
+                    "provisional",
+                    "confirmed"
+                  ],
+                  "additionalProperties": false
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "bookId",
+                "nodeId",
+                "pickupDepartureId",
+                "cutoffAt",
+                "state",
+                "capacity",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List the promises of one customer order, one per shipment group, ordered by groupNo: each with its state, terms, witness path and judgement (the same shape as get_promise). Only CONFIRMED promises belong to an order, so this is the checkout view of what was promised. Read-only; a malformed order id fails with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "the customer order id (from CustomerOrderPlaced) whose confirmed promises to list, e.g. ord-1001"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "list_promises_by_order",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "promiseId": {
+                  "type": "string"
+                },
+                "offerId": {
+                  "type": "string"
+                },
+                "orderId": {
+                  "type": "string"
+                },
+                "groupNo": {
+                  "type": "integer"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "destinationPostalPrefix": {
+                  "type": "string"
+                },
+                "lines": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "catalogItemId": {
+                        "type": "string"
+                      },
+                      "quantity": {
+                        "type": "integer"
+                      },
+                      "ownerRef": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "catalogItemId",
+                      "quantity"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "terms": {
+                  "type": "object",
+                  "properties": {
+                    "tier": {
+                      "type": "string"
+                    },
+                    "shipBy": {
+                      "type": "string"
+                    },
+                    "deliverByEarliest": {
+                      "type": "string"
+                    },
+                    "deliverByLatest": {
+                      "type": "string"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "confidence": {
+                      "type": [
+                        "null",
+                        "number"
+                      ]
+                    },
+                    "policyVersion": {
+                      "type": "string"
+                    },
+                    "consolidationEligible": {
+                      "type": [
+                        "null",
+                        "boolean"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tier",
+                    "shipBy",
+                    "deliverByEarliest",
+                    "deliverByLatest",
+                    "basis",
+                    "policyVersion"
+                  ],
+                  "additionalProperties": false
+                },
+                "witnessPath": {
+                  "type": "object",
+                  "properties": {
+                    "nodeId": {
+                      "type": "string"
+                    },
+                    "pickupDepartureId": {
+                      "type": "string"
+                    },
+                    "legs": {
+                      "type": [
+                        "null",
+                        "array"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "deliveryWaveId": {
+                      "type": "string"
+                    },
+                    "carrierId": {
+                      "type": "string"
+                    },
+                    "handoffNodeId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "nodeId",
+                    "legs"
+                  ],
+                  "additionalProperties": false
+                },
+                "holdExpiresAt": {
+                  "type": "string"
+                },
+                "revisions": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "revisionNo": {
+                        "type": "integer"
+                      },
+                      "previousTerms": {
+                        "type": "object",
+                        "properties": {
+                          "tier": {
+                            "type": "string"
+                          },
+                          "shipBy": {
+                            "type": "string"
+                          },
+                          "deliverByEarliest": {
+                            "type": "string"
+                          },
+                          "deliverByLatest": {
+                            "type": "string"
+                          },
+                          "timeZone": {
+                            "type": "string"
+                          },
+                          "basis": {
+                            "type": "string"
+                          },
+                          "confidence": {
+                            "type": [
+                              "null",
+                              "number"
+                            ]
+                          },
+                          "policyVersion": {
+                            "type": "string"
+                          },
+                          "consolidationEligible": {
+                            "type": [
+                              "null",
+                              "boolean"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "tier",
+                          "shipBy",
+                          "deliverByEarliest",
+                          "deliverByLatest",
+                          "basis",
+                          "policyVersion"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "revisedAt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "revisionNo",
+                      "previousTerms",
+                      "reason",
+                      "revisedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "judgement": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "outcome": {
+                      "type": "string"
+                    },
+                    "deliveredAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "lateByMinutes": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "cause": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "outcome"
+                  ],
+                  "additionalProperties": false
+                },
+                "atRiskReason": {
+                  "type": "string"
+                },
+                "cancelReason": {
+                  "type": "string"
+                },
+                "releaseReason": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "promiseId",
+                "offerId",
+                "state",
+                "destinationPostalPrefix",
+                "lines",
+                "terms",
+                "witnessPath",
+                "holdExpiresAt",
+                "revisions",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "The capacity ledger books of one fulfillment node whose pickup cutoff falls on one date (YYYY-MM-DD in the node's own time zone): per book its OPEN or CLOSED state and its capacity (share, provisional and confirmed holds). Bounded to one node and one date, like GET /promise-books.",
+      "mimeType": "application/json",
+      "name": "promise books of a node on a date",
+      "uriTemplate": "promise://books/{nodeId}/{date}"
+    }
+  ],
+  "prompts": [
+    {
+      "description": "Standard operating procedure for judging whether the delivery promises of a customer order are intact: read them and their judgements, read the capacity ledger behind them, and know when to escalate.",
+      "name": "check_order_promises"
+    }
+  ]
+}

@@ -57,6 +57,8 @@ func skipWarnEvery() time.Duration { return time.Minute }
 // AnalyticsConsumer is the projector's consumer; see the file comment for the
 // outcome of each message.
 type AnalyticsConsumer struct {
+	// Reader, when set, is used as-is (unit tests inject one); nil means Run
+	// builds the real reader, after the topic wait (ADR 0035).
 	Reader     Reader
 	Projection report.Projection
 	DLQ        DeadLetterWriter
@@ -70,14 +72,19 @@ type AnalyticsConsumer struct {
 	skipMu sync.Mutex
 	skips  *skipSampler
 	sleep  sleepFunc // test hook; nil => real, ctx-cancellable sleep
+
+	lazy lazyReader // builds the real reader after the wait
+	wait topicWait  // ADR 0035: no group join before both topics exist
 }
 
 // NewAnalyticsConsumer constructs the consumer of topics under groupID (an
 // env-configured value from the composition root, never a literal) writing its
-// dead letters to dlqTopic. Nothing dials Kafka here.
+// dead letters to dlqTopic. Nothing dials Kafka and no group joins here: Run
+// builds the reader once every topic exists (ADR 0035).
 func NewAnalyticsConsumer(brokers, topics []string, dlqTopic, groupID string, projection report.Projection, logger *slog.Logger) *AnalyticsConsumer {
 	return &AnalyticsConsumer{
-		Reader:     kafkago.NewReader(readerConfig(brokers, topics, groupID)),
+		lazy:       lazyReader{brokers: brokers, topics: topics, groupID: groupID},
+		wait:       newTopicWait(brokers, topics, defaultLogger(logger)),
 		Projection: projection,
 		DLQ:        newDomainDLQWriter(brokers),
 		Topics:     topics,
@@ -86,11 +93,20 @@ func NewAnalyticsConsumer(brokers, topics []string, dlqTopic, groupID string, pr
 	}
 }
 
-// Run consumes until ctx is cancelled or the reader fails. A transient failure
-// is retried without a bound (maxAttempts is left at zero on purpose).
+// Run first waits for both topics to exist (ADR 0035), then builds the reader
+// and joins the group; a cancellation during the wait ends Run with the context
+// error. It consumes until ctx is cancelled or the reader fails. A transient
+// failure is retried without a bound (maxAttempts is left at zero on purpose).
 func (c *AnalyticsConsumer) Run(ctx context.Context) error {
+	if err := c.wait.await(ctx); err != nil {
+		return err // only ever the context error: cancelled while waiting
+	}
+	reader := c.Reader
+	if reader == nil {
+		reader = c.lazy.open()
+	}
 	loop := consumeLoop{
-		reader: c.Reader,
+		reader: reader,
 		handle: func(ctx context.Context, msg kafkago.Message) error {
 			return processTraced(ctx, strings.Join(c.Topics, ","), msg, func(ctx context.Context) error { return c.HandleMessage(ctx, msg) })
 		},
@@ -102,9 +118,15 @@ func (c *AnalyticsConsumer) Run(ctx context.Context) error {
 	return loop.run(ctx)
 }
 
-// Close releases the reader and the dead-letter writer.
+// Close releases the reader (the injected one, or the one Run built; none
+// before Run is a no-op) and the dead-letter writer.
 func (c *AnalyticsConsumer) Close() error {
-	err := c.Reader.Close()
+	var err error
+	if c.Reader != nil {
+		err = c.Reader.Close()
+	} else {
+		err = c.lazy.close()
+	}
 	if c.DLQ != nil {
 		err = errors.Join(err, c.DLQ.Close())
 	}
@@ -155,7 +177,7 @@ func (c *AnalyticsConsumer) skipped(ctx context.Context, msg kafkago.Message, ca
 	if emit, suppressed := c.skips.allow(); emit {
 		defaultLogger(c.Logger).WarnContext(ctx, "analytics: skipping a message that is not a projected CloudEvent "+
 			"(further skips are counted, not logged, until the next interval)",
-			"error", cause, "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset,
+			"error", sanitizeErr(cause), "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset,
 			"suppressed_since_last_warning", suppressed)
 	}
 }
@@ -165,7 +187,7 @@ func (c *AnalyticsConsumer) skipped(ctx context.Context, msg kafkago.Message, ca
 // loop retries the message), so a poison message is never lost.
 func (c *AnalyticsConsumer) deadLetter(ctx context.Context, msg kafkago.Message, cause error) error {
 	defaultLogger(c.Logger).ErrorContext(ctx, "analytics: dead-lettering a message that can never be projected",
-		"error", cause, "dlq_topic", c.DLQTopic, "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset)
+		"error", sanitizeErr(cause), "dlq_topic", c.DLQTopic, "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset)
 	if err := publishDeadLetter(ctx, c.DLQ, c.DLQTopic, msg, cause); err != nil {
 		return fmt.Errorf("analytics: publish to dead-letter topic %s: %w", c.DLQTopic, err)
 	}

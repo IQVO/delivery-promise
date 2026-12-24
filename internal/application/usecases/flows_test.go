@@ -330,12 +330,15 @@ func TestOrderPlacedReconcilesTheConfirm(t *testing.T) {
 	eq(t, "confirmed by the event", got.State, "CONFIRMED")
 	must(t, e.svc.OnCustomerOrderPlaced(ctx, e.meta("CustomerOrderPlaced"), placed))
 	eq(t, "a second event is a no-op", count(e.eventNames(), "PromiseConfirmed"), 1)
-	// a dead hold is logged, not an error
+	// a lapsed hold is adopted at risk and revised, not an error (ADR 0033)
 	late := e.make(offerOf(t, e.quote(), "TWO_DAY").OfferID).Promise
 	e.clock.Advance(time.Hour)
 	must(t, e.svc.OnCustomerOrderPlaced(ctx, e.meta("CustomerOrderPlaced"), usecases.CustomerOrderPlaced{OrderID: "ord-9", Groups: []usecases.OrderGroup{{GroupNo: 1, PromiseID: late.PromiseID}}}))
 	got, _ = e.svc.GetPromise(ctx, late.PromiseID)
-	eq(t, "still provisional", got.State, "PROVISIONAL")
+	eq(t, "revised back to CONFIRMED", got.State, "CONFIRMED")
+	eq(t, "adopted for the order", got.OrderID, "ord-9")
+	eq(t, "released first", count(e.eventNames(), "PromiseReleased"), 1)
+	eq(t, "flagged HOLD_LAPSED", count(e.eventNames(), "PromiseAtRisk"), 1)
 }
 
 func TestConsumersAreIdempotentOnTheCloudEventsID(t *testing.T) {

@@ -10,10 +10,12 @@ import (
 )
 
 // lateRiskCounter is the LateRiskMetrics of a test.
-type lateRiskCounter struct{ flagged, ignored int }
+type lateRiskCounter struct{ flagged, ignored, adopted, cleared int }
 
 func (c *lateRiskCounter) PredictedLateFlagged(context.Context)    { c.flagged++ }
 func (c *lateRiskCounter) DepartureArrivalIgnored(context.Context) { c.ignored++ }
+func (c *lateRiskCounter) LapsedHoldAdopted(context.Context)       { c.adopted++ }
+func (c *lateRiskCounter) PredictedLateCleared(context.Context)    { c.cleared++ }
 
 // The worked example's path: the pickup dep-AUS3-1800 is expected at the
 // sortation center at 19:15, the linehaul dep-SAU1-DAU1-2200 at the delivery

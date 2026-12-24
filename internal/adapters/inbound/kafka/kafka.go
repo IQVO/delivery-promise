@@ -50,11 +50,11 @@ type Reader interface {
 // batch/async the commit and reintroduce a window where an offset moves
 // without the work being durable.
 //
-// kafkago.NewReader itself does not dial the broker synchronously -- the
-// real TCP connection is only established the first time FetchMessage
-// runs inside the consumer's own background goroutine (see cmd/api's
-// composition root), so constructing a Reader here never blocks process
-// startup on Kafka being reachable.
+// kafkago.NewReader starts the consumer-group join at CONSTRUCTION, so a
+// consumer builds its reader only from Run, after topicWait saw every one of
+// its topics exist (ADR 0035, topic_wait.go): a group that joins a missing
+// topic gets an empty assignment for it and is never rebalanced. Constructing
+// a consumer therefore never touches Kafka.
 func readerConfig(brokers, topics []string, groupID string) kafkago.ReaderConfig {
 	return kafkago.ReaderConfig{
 		Brokers:     brokers,
@@ -186,7 +186,7 @@ func (l *consumeLoop) run(ctx context.Context) error {
 			if fetchFailures < maxTransientFetchFailures && transientFetchError(err) {
 				fetchFailures++
 				l.logger.WarnContext(ctx, l.name+" broker connection stalled or lost; fetching again after the backoff",
-					"error", err, "attempt", fetchFailures, "backoff", delay.String())
+					"error", sanitizeErr(err), "attempt", fetchFailures, "backoff", delay.String())
 				if sleepErr := sleep(ctx, delay); sleepErr != nil {
 					return ctx.Err()
 				}
@@ -233,20 +233,20 @@ func (l *consumeLoop) handleWithDeadLetter(ctx context.Context, p RetryPolicy, s
 		}
 		if errors.Is(err, errPoison) {
 			l.logger.ErrorContext(ctx, l.name+" message can never be applied; dead-lettering it without retry",
-				"error", err, "partition", msg.Partition, "offset", msg.Offset)
+				"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset)
 			return l.retryUntilOK(ctx, p, sleep, "dead-letter publish", msg, func() error {
 				return l.deadLetter(ctx, msg, err)
 			})
 		}
 		if attempt == l.maxAttempts {
 			l.logger.ErrorContext(ctx, l.name+" handling failed after the maximum attempts; dead-lettering the message",
-				"error", err, "partition", msg.Partition, "offset", msg.Offset, "attempts", attempt)
+				"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset, "attempts", attempt)
 			return l.retryUntilOK(ctx, p, sleep, "dead-letter publish", msg, func() error {
 				return l.deadLetter(ctx, msg, err)
 			})
 		}
 		l.logger.ErrorContext(ctx, l.name+" handling failed; retrying the same message",
-			"error", err, "partition", msg.Partition, "offset", msg.Offset,
+			"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset,
 			"attempt", attempt, "max_attempts", l.maxAttempts, "retry_in", delay)
 		if serr := sleep(ctx, delay); serr != nil {
 			return serr
@@ -272,7 +272,7 @@ func (l *consumeLoop) retryUntilOK(ctx context.Context, p RetryPolicy, sleep sle
 			return ctx.Err()
 		}
 		l.logger.ErrorContext(ctx, l.name+" "+what+" failed; retrying the same message",
-			"error", err, "partition", msg.Partition, "offset", msg.Offset,
+			"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset,
 			"attempt", attempt, "retry_in", delay)
 		if err := sleep(ctx, delay); err != nil {
 			return err

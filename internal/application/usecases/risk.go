@@ -23,7 +23,10 @@ const (
 	ReasonBookingMoved      = "BOOKING_MOVED"
 	// ReasonPredictedLate flags a promise whose locked path is running late
 	// (ADR 0021).
-	ReasonPredictedLate = "PREDICTED_LATE"
+	ReasonPredictedLate = promise.ReasonPredictedLate
+	// ReasonHoldLapsed flags a promise an order was placed on after its hold
+	// lapsed (ADR 0033).
+	ReasonHoldLapsed = promise.ReasonHoldLapsed
 )
 
 // flagAtRisk moves the CONFIRMED promises among ids to AT_RISK inside the
@@ -40,7 +43,7 @@ func (s *Service) flagAtRisk(ctx context.Context, ids []promise.ID, reason strin
 		if err != nil {
 			return nil, err
 		}
-		if p.State() == promise.StateConfirmed {
+		if p.TakesRisk(reason) { // CONFIRMED, or a PREDICTED_LATE flag a real risk replaces (ADR 0034)
 			events, err := p.FlagAtRisk(reason, s.Clock.Now())
 			if err != nil {
 				return nil, err
@@ -61,7 +64,7 @@ func (s *Service) flagAtRisk(ctx context.Context, ids []promise.ID, reason strin
 func (s *Service) ReviseAll(ctx context.Context, ids []promise.ID) {
 	for _, id := range ids {
 		if err := s.ReviseAtRisk(ctx, id); err != nil {
-			s.Logger.WarnContext(ctx, "re-promise failed; the sweeper retries", "promiseId", id, "error", err)
+			s.Logger.WarnContext(ctx, "re-promise failed; the sweeper retries", "promiseId", sanitizeLog(string(id)), "error", sanitizeErr(err))
 		}
 	}
 }
@@ -237,8 +240,11 @@ func (s *Service) tryRevise(ctx context.Context, id promise.ID, c search.Candida
 
 // moveCapacity holds and confirms the candidate's book and releases the
 // promise's current one, unless they are the same book.
+//
+// A promise that holds no capacity (adopted after its hold lapsed, ADR 0033)
+// books the candidate's book, the same book included, and releases nothing.
 func (s *Service) moveCapacity(ctx context.Context, p *promise.Promise, c search.Candidate, pol *policy.Policy) ([]shared.Event, error) {
-	if c.BookID == p.BookID() {
+	if c.BookID == p.BookID() && p.HoldsCapacity() {
 		return nil, nil
 	}
 	nb, err := s.Books.Get(ctx, book.ID(c.BookID))
@@ -261,6 +267,9 @@ func (s *Service) moveCapacity(ctx context.Context, p *promise.Promise, c search
 	}
 	if err := s.Books.Save(ctx, nb); err != nil {
 		return nil, err
+	}
+	if !p.HoldsCapacity() {
+		return events, nil
 	}
 	old, err := s.Books.Get(ctx, book.ID(p.BookID()))
 	if err != nil {

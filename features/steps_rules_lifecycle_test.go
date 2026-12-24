@@ -17,6 +17,8 @@ func (r *rules) registerLifecycle(sc *godog.ScenarioContext) {
 	sc.Step(`^the promise "([^"]*)" becomes the scenario's promise$`, r.adoptPromise)
 	sc.Step(`^the remembered promise "([^"]*)" is (`+promiseStates+`)$`, r.rememberedState)
 	sc.Step(`^the order "([^"]*)" is placed with the promise "([^"]*)" as group (\d+) and the promise "([^"]*)" as group (\d+)$`, r.placeTwoGroups)
+	sc.Step(`^the order "([^"]*)" is placed with the promise "([^"]*)" as group (\d+)$`, r.placeOneGroup)
+	sc.Step(`^the listing "([^"]*)" at the node "([^"]*)" has nothing left of "([^"]*)"$`, r.listingEmptied)
 	sc.Step(`^the order "([^"]*)" is cancelled for the groups "([^"]*)" with the reason "([^"]*)"$`, r.cancelGroups)
 	sc.Step(`^the promise was cancelled with the reason "([^"]*)"$`, r.cancelReason)
 }
@@ -68,6 +70,20 @@ func (r *rules) placeTwoGroups(order, first string, g1 int, second string, g2 in
 	}}
 	r.w.run(func() error { return r.w.svc.OnCustomerOrderPlaced(r.w.ctx(), r.w.meta("CustomerOrderPlaced"), placed) })
 	return nil
+}
+
+func (r *rules) placeOneGroup(order, ref string, g int) error {
+	placed := usecases.CustomerOrderPlaced{OrderID: order, Groups: []usecases.OrderGroup{{GroupNo: g, PromiseID: r.promiseRef(ref)}}}
+	r.w.run(func() error { return r.w.svc.OnCustomerOrderPlaced(r.w.ctx(), r.w.meta("CustomerOrderPlaced"), placed) })
+	return nil
+}
+
+// listingEmptied reports the listing with nothing available, newer than the
+// worked example's availability.
+func (r *rules) listingEmptied(listing, node, item string) error {
+	return r.w.svc.OnListingAvailabilityChanged(r.w.ctx(), r.w.meta("ListingAvailabilityChanged"), usecases.ListingAvailabilityChanged{
+		ListingID: listing, CatalogItemID: item, NodeID: node, AvailableQty: 0, AsOf: at(22, 15, 0),
+	})
 }
 
 func (r *rules) cancelGroups(order, groups, reason string) error {
