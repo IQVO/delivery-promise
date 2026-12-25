@@ -6,7 +6,9 @@ import (
 
 	kafkago "github.com/segmentio/kafka-go"
 
+	"github.com/claudioed/delivery-promise/internal/adapters/kafka/producerspan"
 	"github.com/claudioed/delivery-promise/internal/adapters/outbound/outbox"
+	"github.com/claudioed/delivery-promise/internal/adapters/tracectx"
 )
 
 // MessageWriter is the subset of *kafkago.Writer the RelaySink needs, so unit
@@ -41,8 +43,18 @@ func (s *RelaySink) Send(ctx context.Context, msgs ...outbox.Message) error {
 		}
 		out[i] = kafkago.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: headers}
 	}
-	if err := s.writer.WriteMessages(ctx, out...); err != nil {
-		return fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err)
+	// One producer span per message, parented to the trace the outbox row holds.
+	var spanCtx context.Context
+	ends := make([]func(error), len(out))
+	for i := range out {
+		spanCtx, ends[i] = producerspan.Start(producerspan.FromHeaders(ctx, out[i]), &out[i])
+	}
+	err := s.writer.WriteMessages(ctx, out...)
+	for _, end := range ends {
+		end(err)
+	}
+	if err != nil {
+		return tracectx.Wrap(spanCtx, fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err))
 	}
 	return nil
 }

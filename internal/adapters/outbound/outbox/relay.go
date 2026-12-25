@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/claudioed/delivery-promise/internal/adapters/tracectx"
 )
 
 // Defaults for the relay's tuning knobs.
@@ -151,7 +153,7 @@ func (r *OutboxRelay) logAttemptCap(ctx context.Context, err error) {
 	if r.maxAttempts == 0 || !errors.As(err, &sf) || sf.Attempts < r.maxAttempts {
 		return
 	}
-	r.logger.ErrorContext(ctx, AttemptCapReachedMsg,
+	r.logger.ErrorContext(tracectx.Context(ctx, err), AttemptCapReachedMsg,
 		"outbox_id", sf.RowID, "topic", sf.Message.Topic, "event_type", sanitizeLog(sf.Message.EventType),
 		"key", sanitizeLog(string(sf.Message.Key)), "attempts", sf.Attempts, "max_attempts", r.maxAttempts, "error", sanitizeErr(sf.Err))
 }
@@ -168,7 +170,7 @@ func (r *OutboxRelay) Run(ctx context.Context) error {
 		}
 		n, err := r.RelayOnce(ctx)
 		if err != nil && !errors.Is(err, context.Canceled) {
-			r.logger.ErrorContext(ctx, "outbox relay pass failed", "error", sanitizeErr(err))
+			r.logger.ErrorContext(tracectx.Context(ctx, err), "outbox relay pass failed", "error", sanitizeErr(err))
 		}
 		if n == r.batchSize && err == nil {
 			continue

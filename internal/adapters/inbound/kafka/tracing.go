@@ -3,6 +3,8 @@ package kafka
 import (
 	"context"
 
+	"github.com/claudioed/delivery-promise/internal/adapters/tracectx"
+
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
@@ -79,5 +81,5 @@ func processTraced(ctx context.Context, fallbackTopic string, msg kafkago.Messag
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
 	}
-	return err
+	return tracectx.Wrap(ctx, err)
 }

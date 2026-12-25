@@ -102,7 +102,7 @@ func (d analyticsData) region(kind report.Kind) string {
 func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 	var d analyticsData
 	if err := evt.DataAs(&d); err != nil {
-		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), err)
+		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), dataError[analyticsData](evt))
 	}
 	if subjectOf := d.subject(kind); subjectOf == "" || subjectOf != evt.Subject() {
 		return report.Event{}, fmt.Errorf("%s %s: the aggregate id %q does not match the subject %q", kind, evt.ID(), subjectOf, evt.Subject())
