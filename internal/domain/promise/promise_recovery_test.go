@@ -203,3 +203,24 @@ func TestARiskIsNotReplacedOtherwise(t *testing.T) {
 	eq(t, "a confirmed promise takes a risk", confirmed(t).TakesRisk("NODE_UNSOURCEABLE"), true)
 	eq(t, "a provisional one does not", provisional(t).TakesRisk("NODE_UNSOURCEABLE"), false)
 }
+
+func TestTheDisruptionRiskPrecedenceAndClearing(t *testing.T) {
+	flagged := func() *Promise {
+		p := confirmed(t)
+		mustEvents(t, 1)(p.FlagAtRisk(ReasonDisruption, t0.Add(time.Hour)))
+		return p
+	}
+	eq(t, "not by itself", flagged().TakesRisk(ReasonDisruption), false)
+	eq(t, "not by PREDICTED_LATE", flagged().TakesRisk(ReasonPredictedLate), false)
+	eq(t, "by a harder reason", flagged().TakesRisk("BOOKING_FAILED"), true)
+	eq(t, "it replaces PREDICTED_LATE", predictedLate(t).TakesRisk(ReasonDisruption), true)
+	p := flagged()
+	if _, err := p.ClearRisk(ReasonPredictedLate, t0.Add(2*time.Hour)); !errors.Is(err, shared.ErrIllegalTransition) {
+		t.Fatalf("cleared as late: %v", err)
+	}
+	evs := mustEvents(t, 1)(p.ClearRisk(ReasonDisruption, t0.Add(2*time.Hour)))
+	if e, ok := evs[0].(PromiseRiskCleared); !ok || e.ClearedReason != ReasonDisruption {
+		t.Fatalf("event = %#v", evs[0])
+	}
+	eq(t, "state", p.State(), StateConfirmed)
+}

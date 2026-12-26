@@ -96,6 +96,8 @@ type publishPolicyRequest struct {
 	// (ADR 0026): a pointer because only an absent value takes the default 24.
 	CarrierWindowHours *int               `json:"carrierWindowHours"`
 	OrderDeadlines     []orderDeadlineDTO `json:"orderDeadlines"`
+	// Disruptions is "off" (default) or "apply" (ADR 0038).
+	Disruptions string `json:"disruptions"`
 }
 
 // input maps the request to the domain input; an omitted value takes the policy default.
@@ -111,6 +113,7 @@ func (p publishPolicyRequest) input() (policy.Input, error) {
 		CalibrationWindowDays:          orDefault(p.CalibrationWindowDays, def.CalibrationWindowDays()),
 		MaxCalibrationBufferMinutes:    p.MaxCalibrationBufferMinutes,
 		CarrierWindowHours:             p.CarrierWindowHours,
+		Disruptions:                    p.Disruptions,
 	}
 	for _, d := range p.OrderDeadlines {
 		minute, err := parseLocalTime(d.LocalTime)

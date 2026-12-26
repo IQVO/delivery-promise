@@ -154,13 +154,14 @@ func (m *promiseModel) confirm(t *rapid.T) {
 }
 
 func (m *promiseModel) flagAtRisk(t *rapid.T) {
-	reason := rapid.SampledFrom([]string{ReasonPredictedLate, "DEPARTURE_CANCELLED", "NODE_SUSPENDED"}).Draw(t, "reason")
+	reason := rapid.SampledFrom([]string{ReasonPredictedLate, ReasonDisruption, "DEPARTURE_CANCELLED", "NODE_SUSPENDED"}).Draw(t, "reason")
 	if propInvalid(t) {
 		reason = " "
 	}
 	at, before := m.advance(t), m.p.Snapshot()
 	evs, err := m.p.FlagAtRisk(reason, at)
-	takes := m.state == StateConfirmed || (m.state == StateAtRisk && m.reason == ReasonPredictedLate && reason != ReasonPredictedLate)
+	takes := m.state == StateConfirmed || (m.state == StateAtRisk && m.reason == ReasonPredictedLate && reason != ReasonPredictedLate) ||
+		(m.state == StateAtRisk && m.reason == ReasonDisruption && reason != ReasonDisruption && reason != ReasonPredictedLate)
 	switch {
 	case reason == " ":
 		m.step(t, "flagAtRisk", before, evs, err, shared.ErrValidation, nil, 0, nil)
@@ -175,17 +176,17 @@ func (m *promiseModel) flagAtRisk(t *rapid.T) {
 }
 
 func (m *promiseModel) clearRisk(t *rapid.T) {
-	reason := rapid.SampledFrom([]string{ReasonPredictedLate, ReasonPredictedLate, "DEPARTURE_CANCELLED"}).Draw(t, "reason")
+	reason := rapid.SampledFrom([]string{ReasonPredictedLate, ReasonDisruption, "DEPARTURE_CANCELLED"}).Draw(t, "reason")
 	at, before := m.advance(t), m.p.Snapshot()
 	evs, err := m.p.ClearRisk(reason, at)
 	switch {
-	case reason != ReasonPredictedLate:
+	case reason != ReasonPredictedLate && reason != ReasonDisruption:
 		m.step(t, "clearRisk", before, evs, err, shared.ErrValidation, nil, 0, nil)
 	case m.state.Terminal():
 		m.step(t, "clearRisk", before, evs, err, ErrPromiseClosed, nil, 0, nil)
 	case m.state == StateConfirmed:
 		m.step(t, "clearRisk", before, evs, err, nil, nil, 0, nil)
-	case m.state != StateAtRisk || m.reason != ReasonPredictedLate || m.unk:
+	case m.state != StateAtRisk || m.reason != reason || m.unk:
 		m.step(t, "clearRisk", before, evs, err, shared.ErrIllegalTransition, nil, 0, nil)
 	default:
 		want := []shared.Event{PromiseRiskCleared{Header: m.hdr(0), PromiseID: "prm-1", OrderID: m.order, GroupNo: m.group, ClearedReason: reason, ClearedAt: at}}

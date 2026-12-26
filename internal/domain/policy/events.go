@@ -25,6 +25,8 @@ type PromisePolicyPublished struct {
 	MaxCalibrationBufferMinutes    int
 	Deadlines                      []Deadline
 	PublishedAt                    time.Time
+	// Disruptions is "apply" or empty (off, not published: ADR 0038).
+	Disruptions string
 }
 
 // EventName returns "PromisePolicyPublished".

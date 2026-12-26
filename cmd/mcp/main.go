@@ -157,6 +157,8 @@ func buildServiceWithClock(pool *pgxpool.Pool, logger *slog.Logger, clk ports.Cl
 		// The fast-tier eligibility read model: estimate_delivery filters the
 		// same candidates as the REST estimate (ADR 0022).
 		TierEligibility: postgres.NewNodeTierEligibility(pool),
+		// The disruption read model, so estimate_delivery delays like a quote (ADR 0038).
+		Disruptions: postgres.NewDisruptions(pool),
 		// The calibration read model, so estimate_delivery buffers its options as
 		// the REST estimate does (ADR 0020).
 		Calibration: postgres.NewPromiseCalibrationView(pool),

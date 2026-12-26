@@ -73,19 +73,20 @@ func (s *Service) ReviseAll(ctx context.Context, ids []promise.ID) {
 // promises, including those PromiseUnkeepable was raised for (a new departure
 // may have made them feasible). It returns how many it examined.
 //
+// A promise held by a DISRUPTION risk (ADR 0038) is left alone the same way.
 // A promise flagged PREDICTED_LATE whose window is still reachable is left
 // alone and does not count against limit (ADR 0021): the pass reads further
 // pages of the AT_RISK list until it holds limit promises to revise.
 func (s *Service) RepriceAtRisk(ctx context.Context, limit int) (int, error) {
 	var todo []promise.ID
-	view := s.lazyPathView(ctx)
+	view, disruption := s.lazyPathView(ctx), s.lazyDisruptionSweep(ctx)
 	for offset := 0; len(todo) < limit; offset += limit {
 		page, err := s.Promises.ListAtRiskPage(ctx, offset, limit)
 		if err != nil {
 			return 0, err
 		}
 		for _, id := range page {
-			if len(todo) < limit && !s.holdsPredictedLate(ctx, view, id) {
+			if len(todo) < limit && !s.holdsPredictedLate(ctx, view, id) && !s.holdsDisruption(ctx, disruption, id) {
 				todo = append(todo, id)
 			}
 		}

@@ -171,6 +171,7 @@ func buildService(pool *pgxpool.Pool, outbox *postgres.Outbox, logger *slog.Logg
 		TransitActuals:    postgres.NewTransitActuals(pool),
 		TierEligibility:   postgres.NewNodeTierEligibility(pool),
 		Calibration:       postgres.NewPromiseCalibrationView(pool),
+		Disruptions:       postgres.NewDisruptions(pool),
 		DepartureArrivals: postgres.NewDepartureArrivals(pool),
 		Outbox:            outbox,
 		Inbox:             postgres.NewInbox(pool),

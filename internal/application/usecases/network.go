@@ -124,6 +124,9 @@ func (s *Service) searchInput(ctx context.Context, now time.Time, pol *policy.Po
 		ConsolidatedDay:   opt.consolidatedDay, ConsolidatedNotBefore: opt.consolidatedNotBefore,
 	}
 	var err error
+	if in.Disruptions, err = s.activeDisruptions(ctx, pol, now); err != nil {
+		return in, err
+	}
 	if !opt.existingPromise {
 		if in.TierIneligible, err = s.tierIneligibleOf(ctx, tiers); err != nil {
 			return in, err
@@ -195,6 +198,10 @@ func (s *Service) pickupInput(ctx context.Context, now time.Time, pol *policy.Po
 		Stock: func(string, string) []shared.OwnerStock { return nil }, MeasuredTransit: s.measuredTransitOf(ctx, pol, now),
 		CalibrationBuffer: s.calibrationBufferOf(ctx, pol, now),
 		ConsolidatedDay:   opt.consolidatedDay, ConsolidatedNotBefore: opt.consolidatedNotBefore,
+	}
+	var err error
+	if in.Disruptions, err = s.activeDisruptions(ctx, pol, now); err != nil {
+		return in, err
 	}
 	stationRow, err := s.Network.GetNode(ctx, stationID)
 	if notFound(err) {

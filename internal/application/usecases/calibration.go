@@ -82,6 +82,9 @@ func (s *Service) recordCalibration(ctx context.Context, p *promise.Promise) err
 	default:
 		return nil
 	}
+	if disrupted, err := s.disrupted(ctx, p); err != nil || disrupted {
+		return err
+	}
 	grade := ""
 	sc, err := s.Network.GetScorecard(ctx, p.Witness().NodeID)
 	switch {

@@ -139,13 +139,16 @@ func (f *fakeSweeper) CloseBooks(context.Context, int) (int, error) { return f.p
 func (f *fakeSweeper) FlagPredictedLate(context.Context, int) (int, error) {
 	return f.pass("flaglate")
 }
+func (f *fakeSweeper) SweepDisruptions(context.Context, int) (int, error) {
+	return f.pass("disruptions")
+}
 func (f *fakeSweeper) RepriceAtRisk(context.Context, int) (int, error) { return f.pass("reprice") }
 
 func TestSweepOnceRunsEveryPassEvenWhenOneFails(t *testing.T) {
 	var buf bytes.Buffer
 	f := &fakeSweeper{fail: "release"}
 	sweepOnce(context.Background(), f, slog.New(slog.NewTextHandler(&buf, nil)))
-	if strings.Join(f.calls, ",") != "expire,release,close,flaglate,reprice" {
+	if strings.Join(f.calls, ",") != "expire,release,close,flaglate,disruptions,reprice" {
 		t.Fatalf("calls = %v", f.calls)
 	}
 	if !strings.Contains(buf.String(), "sweep pass failed") || !strings.Contains(buf.String(), "release expired holds") {
@@ -196,7 +199,7 @@ func TestSweepOnceKeepsRepromisingWhenTheLateRiskPassFails(t *testing.T) {
 	var buf bytes.Buffer
 	f := &fakeSweeper{fail: "flaglate"}
 	sweepOnce(context.Background(), f, slog.New(slog.NewTextHandler(&buf, nil)))
-	if strings.Join(f.calls, ",") != "expire,release,close,flaglate,reprice" {
+	if strings.Join(f.calls, ",") != "expire,release,close,flaglate,disruptions,reprice" {
 		t.Fatalf("calls = %v", f.calls)
 	}
 	if !strings.Contains(buf.String(), "sweep pass failed") || !strings.Contains(buf.String(), "flag predicted-late promises") {
