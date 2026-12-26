@@ -1,11 +1,13 @@
 package a2a
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
 	"github.com/claudioed/delivery-promise/internal/application/ports"
 	"github.com/claudioed/delivery-promise/internal/application/views"
 	"github.com/claudioed/delivery-promise/internal/domain/shared"
@@ -55,14 +57,14 @@ func problemInvalidArgument(detail string) *problem {
 // answered as a problem (500, REST's internal-error) so the calling agent
 // always receives a structured result; the cause is logged, never returned,
 // so infrastructure details (DSNs, SQL) cannot reach the caller.
-func problemFromUseCase(err error) *problem {
+func problemFromUseCase(ctx context.Context, err error) *problem {
 	switch {
 	case errors.Is(err, ports.ErrNotFound):
 		return newProblem(http.StatusNotFound, "not-found", "Not found", err.Error())
 	case errors.Is(err, shared.ErrValidation):
 		return newProblem(http.StatusUnprocessableEntity, "validation-failed", "Validation failed", err.Error())
 	default:
-		slog.Error("a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return newProblem(http.StatusInternalServerError, "internal-error", "Internal server error",
 			"the skill failed; see the server logs")
 	}

@@ -60,16 +60,26 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 		return reply(ec, envelope{Problem: prob}, prob.summary())
 	}
 
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
+	skill := spanSkill(req.Skill)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+skill)
 	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	span.SetAttributes(attribute.String("a2a.skill", skill))
 
 	dto, text, prob := run(ctx, deps, req)
 	if prob != nil {
-		span.SetStatus(codes.Error, prob.Detail)
+		// The Title only: the Detail can quote the caller's text.
+		span.SetStatus(codes.Error, prob.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: prob}, prob.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: dto}, text)
+}
+
+// spanSkill bounds the client-chosen skill id to the advertised set.
+func spanSkill(id string) string {
+	if id == skillPromiseStatus || id == skillBookCapacity {
+		return id
+	}
+	return "unknown"
 }
 
 // run dispatches one validated request to its skill and returns the result
@@ -169,13 +179,13 @@ func (d Deps) promiseStatus(ctx context.Context, rawArgs json.RawMessage) (promi
 	case hasOrder:
 		list, err := d.Reads.ListPromisesByOrder(ctx, args.OrderID)
 		if err != nil {
-			return promiseStatus{}, problemFromUseCase(err)
+			return promiseStatus{}, problemFromUseCase(ctx, err)
 		}
 		return promiseStatus{OrderID: args.OrderID, Promises: nonNil(list.Items)}, nil
 	default:
 		p, err := d.Reads.GetPromise(ctx, args.PromiseID)
 		if err != nil {
-			return promiseStatus{}, problemFromUseCase(err)
+			return promiseStatus{}, problemFromUseCase(ctx, err)
 		}
 		return promiseStatus{Promises: []views.Promise{p}}, nil
 	}
@@ -192,7 +202,7 @@ func (d Deps) bookCapacity(ctx context.Context, rawArgs json.RawMessage) (bookCa
 	}
 	list, err := d.Reads.ListPromiseBooks(ctx, args.NodeID, args.Date)
 	if err != nil {
-		return bookCapacity{}, problemFromUseCase(err)
+		return bookCapacity{}, problemFromUseCase(ctx, err)
 	}
 	items := list.Items
 	if items == nil {

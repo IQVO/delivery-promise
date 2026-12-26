@@ -2,6 +2,10 @@ package kafka
 
 import (
 	"context"
+	"errors"
+
+	"github.com/claudioed/delivery-promise/internal/adapters/tracectx"
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
@@ -76,8 +80,9 @@ func processTraced(ctx context.Context, fallbackTopic string, msg kafkago.Messag
 
 	err := handle(ctx)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
+		desc := errdesc.Safe(err)
+		span.RecordError(errors.New(desc))
+		span.SetStatus(codes.Error, desc)
 	}
-	return err
+	return tracectx.Wrap(ctx, err)
 }

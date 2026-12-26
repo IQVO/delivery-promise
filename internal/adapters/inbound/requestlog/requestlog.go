@@ -22,6 +22,10 @@ const unmatchedRoute = "unmatched"
 // drown the access log.
 var quietPaths = map[string]bool{"/healthz": true, "/readyz": true}
 
+// IsProbe reports whether path is a probe endpoint, which gets no span, no
+// request metric and no access line.
+func IsProbe(path string) bool { return quietPaths[path] }
+
 // RequestLogger returns chi middleware that logs one line per request with the
 // method, the matched route pattern (never the raw path: it holds ids), the
 // status, duration_ms, the response bytes and the chi request id. A 5xx is
