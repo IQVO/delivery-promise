@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
+
 	inboundkafka "github.com/claudioed/delivery-promise/internal/adapters/inbound/kafka"
 	outboundkafka "github.com/claudioed/delivery-promise/internal/adapters/outbound/kafka"
 	outboxrelay "github.com/claudioed/delivery-promise/internal/adapters/outbound/outbox"
@@ -26,7 +28,7 @@ func startWorker(name string, logger *slog.Logger, fn func(ctx context.Context) 
 	go func() {
 		defer close(w.done)
 		if err := fn(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			logger.Error("worker stopped", "worker", name, "error", err)
+			logger.Error("worker stopped", "worker", name, "error", errdesc.Safe(err))
 		}
 	}()
 	return w
@@ -59,7 +61,7 @@ func startOutboxRelay(store outboxrelay.Store, rt runtimeEnv, env func(string) s
 		w.stop()
 		<-w.done
 		if err := writer.Close(); err != nil {
-			logger.Error("kafka writer close failed", "error", err)
+			logger.Error("kafka writer close failed", "error", errdesc.Safe(err))
 		}
 	}
 }

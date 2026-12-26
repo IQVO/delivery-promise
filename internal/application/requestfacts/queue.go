@@ -150,7 +150,7 @@ func (q *Queue) drop(ctx context.Context, reason string, cause error) {
 	q.dropped.Add(-n)
 	attrs := []any{"reason", reason, "dropped_since_last_warning", n, "queue_capacity", cap(q.facts)}
 	if cause != nil {
-		attrs = append(attrs, "error", cause)
+		attrs = append(attrs, "error", sanitizeErr(cause))
 	}
 	q.logger.Warn("request fact dropped (best effort, no response was affected)", sanitizeArgs(attrs)...)
 }

@@ -38,6 +38,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	inboundmcp "github.com/claudioed/delivery-promise/internal/adapters/inbound/mcp"
@@ -60,7 +62,7 @@ var errNoDatabase = errors.New("DATABASE_URL is required: this service runs on r
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
