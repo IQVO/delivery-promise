@@ -30,6 +30,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
+
 	"github.com/claudioed/delivery-promise/internal/adapters/inbound/reportshttp"
 	"github.com/claudioed/delivery-promise/internal/adapters/outbound/analyticsstore"
 	"github.com/claudioed/delivery-promise/internal/adapters/outbound/telemetry"
@@ -73,7 +75,7 @@ func main() {
 	err := run(ctx, os.Getenv)
 	stop()
 	if err != nil {
-		slog.Error("dp-reports exited with error", "error", err)
+		slog.Error("dp-reports exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

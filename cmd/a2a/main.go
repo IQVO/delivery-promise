@@ -46,6 +46,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	inbounda2a "github.com/claudioed/delivery-promise/internal/adapters/inbound/a2a"
@@ -90,7 +92,7 @@ func validateBootConfig(env func(string) string) error {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
