@@ -74,6 +74,7 @@ type sweeper interface {
 	ReleaseExpiredHolds(ctx context.Context, limit int) (int, error)
 	CloseBooks(ctx context.Context, limit int) (int, error)
 	FlagPredictedLate(ctx context.Context, limit int) (int, error)
+	SweepDisruptions(ctx context.Context, limit int) (int, error)
 	RepriceAtRisk(ctx context.Context, limit int) (int, error)
 }
 
@@ -88,6 +89,7 @@ func sweepOnce(ctx context.Context, s sweeper, logger *slog.Logger) {
 		{"release expired holds", s.ReleaseExpiredHolds},
 		{"close books", s.CloseBooks},
 		{"flag predicted-late promises", s.FlagPredictedLate}, // before the re-promise: one that is already unreachable is revised in the same sweep
+		{"judge disrupted promises", s.SweepDisruptions},      // also before the re-promise: it upgrades and clears DISRUPTION risks
 		{"re-promise at-risk promises", s.RepriceAtRisk},
 	}
 	for _, p := range passes {

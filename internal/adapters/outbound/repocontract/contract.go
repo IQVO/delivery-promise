@@ -30,6 +30,8 @@ type Fixture struct {
 	Shipments ports.ShipmentViews
 	// TierEligibility is the NodeTierEligibility read model (ADR 0022).
 	TierEligibility ports.NodeTierEligibility
+	// Disruptions is the disruption read model (ADR 0038).
+	Disruptions ports.Disruptions
 	// Calibration is the PromiseCalibrationView (ADR 0020).
 	Calibration ports.PromiseCalibrationView
 	Outbox      ports.EventOutbox
@@ -54,7 +56,7 @@ func Run(t *testing.T, newFixture func(t *testing.T) Fixture) {
 	}{
 		{"offers", offerCases}, {"promises", promiseCases}, {"books", bookCases}, {"policies", policyCases},
 		{"network views", networkCases}, {"shipment views", shipmentCases}, {"unit of work", unitOfWorkCases},
-		{"owners", ownerCases}, {"tier eligibility", tierEligibilityCases}, {"late risk", lateRiskCases}, {"calibration", calibrationCases}, {"consolidated tier", consolidatedCases},
+		{"owners", ownerCases}, {"tier eligibility", tierEligibilityCases}, {"late risk", lateRiskCases}, {"calibration", calibrationCases}, {"consolidated tier", consolidatedCases}, {"disruptions", disruptionCases},
 	}
 	for _, g := range groups {
 		for _, c := range g.cases {

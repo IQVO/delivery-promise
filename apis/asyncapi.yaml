@@ -244,6 +244,12 @@ channels:
         $ref: '#/components/messages/ServiceAreaAssigned'
       RegionDefined:
         $ref: '#/components/messages/RegionDefined'
+      DisruptionDeclared:
+        $ref: '#/components/messages/DisruptionDeclared'
+      DisruptionRevised:
+        $ref: '#/components/messages/DisruptionRevised'
+      DisruptionEnded:
+        $ref: '#/components/messages/DisruptionEnded'
   offerAvailabilityEvents:
     address: retailnetwork.offer-availability.events
     title: offer-availability integration topic (consumed)
@@ -440,9 +446,9 @@ operations:
       $ref: '#/channels/nodeTopologyEvents'
     title: Consume node-topology events
     summary: Consume NodeRegistered, NodeOperationalProfileDeclared, NodeActivated, NodeSuspended, NodeRetired, LaneOpened,
-      LaneClosed, ServiceAreaAssigned, RegionDefined from node-topology.
+      LaneClosed, ServiceAreaAssigned, RegionDefined, DisruptionDeclared, DisruptionRevised, DisruptionEnded from node-topology.
     description: The service consumes NodeRegistered, NodeOperationalProfileDeclared, NodeActivated, NodeSuspended, NodeRetired,
-      LaneOpened, LaneClosed, ServiceAreaAssigned, RegionDefined from `retailnetwork.node-topology.events` to keep its local
+      LaneOpened, LaneClosed, ServiceAreaAssigned, RegionDefined, DisruptionDeclared, DisruptionRevised, DisruptionEnded from `retailnetwork.node-topology.events` to keep its local
       read models and to drive RepromiseOnRisk, JudgeOnDelivery and CancelPromise. It never calls node-topology synchronously.
     tags:
     - name: consumed-node-topology
@@ -456,6 +462,9 @@ operations:
     - $ref: '#/channels/nodeTopologyEvents/messages/LaneClosed'
     - $ref: '#/channels/nodeTopologyEvents/messages/ServiceAreaAssigned'
     - $ref: '#/channels/nodeTopologyEvents/messages/RegionDefined'
+    - $ref: '#/channels/nodeTopologyEvents/messages/DisruptionDeclared'
+    - $ref: '#/channels/nodeTopologyEvents/messages/DisruptionRevised'
+    - $ref: '#/channels/nodeTopologyEvents/messages/DisruptionEnded'
   receiveOfferAvailabilityEvents:
     action: receive
     channel:
@@ -561,7 +570,7 @@ components:
         CustomerOrderPlaced names a promise whose hold lapsed (reason HOLD_LAPSED, ADR 0033); that promise holds no capacity
         until RevisePromise books some or PromiseUnkeepable follows. Consumed by customer-ordering. `reason` is free text, today
         one of NODE_UNSOURCEABLE, PACKAGE_EXCEPTION, INDUCTION_DEFERRED, DEPARTURE_CANCELLED, WAVE_CANCELLED, BOOKING_FAILED,
-        BOOKING_MOVED, PREDICTED_LATE, HOLD_LAPSED.'
+        BOOKING_MOVED, PREDICTED_LATE, HOLD_LAPSED, DISRUPTION.'
       tags:
       - name: promise
       payload:
@@ -774,13 +783,13 @@ components:
     PromiseRiskCleared:
       name: PromiseRiskCleared
       title: Promise risk cleared
-      summary: A promise flagged PREDICTED_LATE is on time again and back to CONFIRMED.
+      summary: A PREDICTED_LATE or DISRUPTION risk no longer holds and the promise is back to CONFIRMED.
       contentType: application/cloudevents+json
       description: '`type` = `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared`; `dataschema` = `urn:retailnetwork:delivery-promise:events:PromiseRiskCleared:v1`;
         subject and key = the promiseId. Topic: retailnetwork.delivery-promise.events. Raised by the late-risk sweep (ADR 0034)
         when an AT_RISK promise flagged PREDICTED_LATE has a witness path that is no longer late (the late load arrived, or
         no departure of the path is past its expected arrival plus grace). The promise is CONFIRMED again on the same terms.
-        `clearedReason` is the risk reason cleared, today only PREDICTED_LATE. Never raised once PromiseUnkeepable was raised.'
+        Also raised by the disruption sweep (ADR 0038) when a DISRUPTION risk no longer holds. `clearedReason` is the risk reason cleared, PREDICTED_LATE or DISRUPTION. Never raised once PromiseUnkeepable was raised.'
       tags:
       - name: promise
       payload:
@@ -1968,6 +1977,104 @@ components:
             regionId: R-SC
             code: SC
             name: South Central
+    DisruptionDeclared:
+      name: DisruptionDeclared
+      title: A disruption was declared
+      summary: A disruption was declared.
+      contentType: application/cloudevents+json
+      description: 'Consumed from `retailnetwork.node-topology.events`; `type` = `com.retailnetwork.logistics.node-topology.disruption.DisruptionDeclared`
+        (dispatch on the full type). Tolerant local copy: only the fields delivery-promise relies on are listed and unknown
+        fields are ignored. Use: Upserts the disruption read model; the newer revision wins (ADR 0038).'
+      tags:
+      - name: consumed-node-topology
+      payload:
+        $ref: '#/components/schemas/DisruptionForecastConsumed'
+      examples:
+      - name: disruptionDeclared
+        summary: A disruption was declared.
+        payload:
+          specversion: '1.0'
+          id: 7c1d3e52-0b6a-4f0e-9a41-5d2e8f3a0040
+          source: /retailnetwork/node-topology
+          type: com.retailnetwork.logistics.node-topology.disruption.DisruptionDeclared
+          subject: disruption-5b20
+          time: '2026-12-25T09:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:node-topology:events:DisruptionDeclared:v1
+          data:
+            disruptionId: disruption-5b20
+            revision: 1
+            kind: STRIKE
+            nodeIds: []
+            laneIds:
+            - lane-7c1e
+            regionIds: []
+            startsAt: '2026-12-26T00:00:00Z'
+            endsAt: '2026-12-28T00:00:00Z'
+            expectedDelayMinutes: 1440
+    DisruptionRevised:
+      name: DisruptionRevised
+      title: A disruption was revised
+      summary: A disruption was revised.
+      contentType: application/cloudevents+json
+      description: 'Consumed from `retailnetwork.node-topology.events`; `type` = `com.retailnetwork.logistics.node-topology.disruption.DisruptionRevised`
+        (dispatch on the full type). Tolerant local copy: only the fields delivery-promise relies on are listed and unknown
+        fields are ignored. Use: Replaces scope, span and delay; an older or equal revision is ignored (ADR 0038).'
+      tags:
+      - name: consumed-node-topology
+      payload:
+        $ref: '#/components/schemas/DisruptionForecastConsumed'
+      examples:
+      - name: disruptionRevised
+        summary: A disruption was revised.
+        payload:
+          specversion: '1.0'
+          id: 7c1d3e52-0b6a-4f0e-9a41-5d2e8f3a0041
+          source: /retailnetwork/node-topology
+          type: com.retailnetwork.logistics.node-topology.disruption.DisruptionRevised
+          subject: disruption-5b20
+          time: '2026-12-25T09:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:node-topology:events:DisruptionRevised:v1
+          data:
+            disruptionId: disruption-5b20
+            revision: 2
+            kind: STRIKE
+            nodeIds: []
+            laneIds:
+            - lane-7c1e
+            regionIds: []
+            startsAt: '2026-12-26T00:00:00Z'
+            endsAt: '2026-12-28T00:00:00Z'
+            expectedDelayMinutes: 1440
+    DisruptionEnded:
+      name: DisruptionEnded
+      title: A disruption ended
+      summary: A disruption ended.
+      contentType: application/cloudevents+json
+      description: 'Consumed from `retailnetwork.node-topology.events`; `type` = `com.retailnetwork.logistics.node-topology.disruption.DisruptionEnded`
+        (dispatch on the full type). Tolerant local copy: only the fields delivery-promise relies on are listed and unknown
+        fields are ignored. Use: Marks the disruption ended, which is terminal (ADR 0038).'
+      tags:
+      - name: consumed-node-topology
+      payload:
+        $ref: '#/components/schemas/DisruptionEndedConsumed'
+      examples:
+      - name: disruptionEnded
+        summary: A disruption ended.
+        payload:
+          specversion: '1.0'
+          id: 7c1d3e52-0b6a-4f0e-9a41-5d2e8f3a0042
+          source: /retailnetwork/node-topology
+          type: com.retailnetwork.logistics.node-topology.disruption.DisruptionEnded
+          subject: disruption-5b20
+          time: '2026-12-25T09:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:node-topology:events:DisruptionEnded:v1
+          data:
+            disruptionId: disruption-5b20
+            revision: 3
+            endedAt: '2026-12-27T09:00:00Z'
     CatalogItemCreated:
       name: CatalogItemCreated
       title: A catalogue item was created
@@ -3271,6 +3378,42 @@ components:
               regionId: *id001
               code: *id001
               name: *id001
+    DisruptionForecastConsumed:
+      allOf:
+      - $ref: '#/components/schemas/ConsumedEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - disruptionId
+            - revision
+            - startsAt
+            - endsAt
+            - expectedDelayMinutes
+            properties:
+              disruptionId: { type: string }
+              revision: { type: integer, minimum: 1 }
+              nodeIds: { type: array, items: { type: string } }
+              laneIds: { type: array, items: { type: string } }
+              regionIds: { type: array, items: { type: string } }
+              startsAt: { type: string, format: date-time }
+              endsAt: { type: string, format: date-time }
+              expectedDelayMinutes: { type: integer, minimum: 1, maximum: 20160 }
+    DisruptionEndedConsumed:
+      allOf:
+      - $ref: '#/components/schemas/ConsumedEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            required:
+            - disruptionId
+            - endedAt
+            properties:
+              disruptionId: { type: string }
+              revision: { type: integer }
+              endedAt: { type: string, format: date-time }
     CatalogItemCreatedConsumed:
       allOf:
       - $ref: '#/components/schemas/ConsumedEnvelope'

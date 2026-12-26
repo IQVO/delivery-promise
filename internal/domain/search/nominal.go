@@ -100,13 +100,22 @@ func (s *searcher) nominal(n Node, strict bool, t shared.Tier, win nominalWindow
 		if !okBook || !okExp {
 			continue
 		}
-		w, okWin := win(c.At.Add(tr + time.Duration(cal.BufferMinutes)*time.Minute))
+		at := c.At.Add(tr + time.Duration(cal.BufferMinutes)*time.Minute)
+		w, okWin := win(at)
+		confidence := cal.Confidence
+		if okWin && len(s.in.Disruptions) > 0 {
+			uses := append(PathUses(n.ID, s.in.Now, c.At, nil, s.region), s.finalUses(s.in.Station.ID, w.Earliest, w.Latest)...)
+			if delay := DisruptionDelay(s.in.Disruptions, uses); delay > 0 {
+				w, okWin = win(at.Add(delay))
+				confidence = shared.Confidence{}
+			}
+		}
 		if !okWin || !c.At.Before(w.Earliest) {
 			continue
 		}
 		out = append(out, Candidate{
 			NodeID: n.ID, ShipBy: c.At, Window: w, Basis: shared.BasisNominal, Witness: shared.Witness{NodeID: n.ID},
-			BufferMinutes: cal.BufferMinutes, Confidence: cal.Confidence, BookID: string(id),
+			BufferMinutes: cal.BufferMinutes, Confidence: confidence, BookID: string(id),
 			ExpiresAt: expires, LatestMeetableAt: meet, Grade: s.in.Grades[n.ID], InRegion: n.RegionID == s.in.AreaRegionID, Opening: op,
 			CapacityBand: s.bandOf(id, op),
 		})

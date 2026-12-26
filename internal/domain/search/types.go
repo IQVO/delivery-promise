@@ -181,6 +181,10 @@ type Input struct {
 	// are ever asked about; an ineligible node is removed from that tier's
 	// candidates, and every other tier keeps it. A nil closure never filters.
 	TierIneligible func(nodeID string, tier shared.Tier) bool
+	// Disruptions are the declared disruptions the search honours: a path that
+	// uses an element inside a span is late by its delay (ADR 0038). Empty
+	// when the policy does not apply them.
+	Disruptions []Disruption
 	// Books holds the existing books by bookId; a missing book is opened lazily
 	// with the computed share.
 	Books             map[string]BookView
