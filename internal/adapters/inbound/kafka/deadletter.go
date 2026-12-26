@@ -17,6 +17,7 @@ import (
 	kafkago "github.com/segmentio/kafka-go"
 
 	"github.com/claudioed/delivery-promise/internal/adapters/kafka/producerspan"
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
 )
 
 // DLQSuffix is appended to a consumed topic to name its dead-letter topic
@@ -105,7 +106,7 @@ func publishDeadLetter(ctx context.Context, w DeadLetterWriter, dlqTopic string,
 		kafkago.Header{Key: "x-dlq-source-topic", Value: []byte(msg.Topic)},
 		kafkago.Header{Key: "x-dlq-source-partition", Value: []byte(strconv.Itoa(msg.Partition))},
 		kafkago.Header{Key: "x-dlq-source-offset", Value: []byte(strconv.FormatInt(msg.Offset, 10))},
-		kafkago.Header{Key: "x-dlq-error", Value: []byte(cause.Error())},
+		kafkago.Header{Key: "x-dlq-error", Value: []byte(errdesc.Safe(cause))},
 		kafkago.Header{Key: "x-dlq-failed-at", Value: []byte(time.Now().UTC().Format(time.RFC3339))},
 	)
 	out := kafkago.Message{Topic: dlqTopic, Key: msg.Key, Value: msg.Value, Headers: headers}

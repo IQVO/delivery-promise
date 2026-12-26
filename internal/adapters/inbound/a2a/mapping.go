@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
 	"github.com/claudioed/delivery-promise/internal/application/ports"
 	"github.com/claudioed/delivery-promise/internal/application/views"
 	"github.com/claudioed/delivery-promise/internal/domain/shared"
@@ -63,7 +64,7 @@ func problemFromUseCase(ctx context.Context, err error) *problem {
 	case errors.Is(err, shared.ErrValidation):
 		return newProblem(http.StatusUnprocessableEntity, "validation-failed", "Validation failed", err.Error())
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return newProblem(http.StatusInternalServerError, "internal-error", "Internal server error",
 			"the skill failed; see the server logs")
 	}
