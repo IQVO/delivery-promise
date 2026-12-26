@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/claudioed/delivery-promise/internal/analytics/report"
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
 )
 
 // Wire bodies (camelCase, apis/openapi.yaml tag `reports`).
@@ -158,6 +159,6 @@ var logSafe = strings.NewReplacer("\n", " ", "\r", " ")
 
 // writeInternal logs err and answers a 500 whose detail never leaks it.
 func writeInternal(w http.ResponseWriter, r *http.Request, err error) {
-	slog.ErrorContext(r.Context(), "report query failed", "error", logSafe.Replace(err.Error()), "path", logSafe.Replace(r.URL.Path))
+	slog.ErrorContext(r.Context(), "report query failed", "error", logSafe.Replace(errdesc.Safe(err)), "route", logRoute(r))
 	writeProblem(w, r, internalError, "an unexpected error occurred")
 }

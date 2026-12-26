@@ -122,7 +122,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 	logger := defaultLogger(c.Logger)
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "error", sanitizeErr(err))
+		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "error", cloudevents.ErrNotCloudEvent.Error())
 		return nil
 	}
 	handle, ok := c.Handlers[e.Type()]
@@ -145,7 +145,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 func decodeData[T any](e ce.Event, required func(T) []string) (T, error) {
 	var v T
 	if err := e.DataAs(&v); err != nil {
-		return v, fmt.Errorf("%w: %v", errBadPayload, err)
+		return v, fmt.Errorf("%w: %v", errBadPayload, dataError[T](e))
 	}
 	if required != nil {
 		for i, id := range required(v) {

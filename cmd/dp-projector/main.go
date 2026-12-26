@@ -38,6 +38,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/delivery-promise/internal/application/errdesc"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -109,7 +111,7 @@ func main() {
 	err := run(ctx, os.Getenv)
 	stop()
 	if err != nil {
-		slog.Error("dp-projector exited with error", "error", err)
+		slog.Error("dp-projector exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -141,7 +143,7 @@ func run(ctx context.Context, env func(string) string) error {
 		cfg.group, analyticsstore.NewProjection(pool), logger)
 	defer func() {
 		if err := consumer.Close(); err != nil {
-			logger.Error("closing the analytics consumer failed", "error", err)
+			logger.Error("closing the analytics consumer failed", "error", errdesc.Safe(err))
 		}
 	}()
 	logger.Info("dp-projector starting", "version", env("SERVICE_VERSION"), "environment", env("ENVIRONMENT"),
@@ -193,7 +195,7 @@ func drainConsumer(deadline context.Context, consumerDone <-chan error, shutdown
 	select {
 	case err := <-consumerDone:
 		if err != nil && !errors.Is(err, context.Canceled) {
-			logger.Warn("analytics consumer failed during shutdown", "error", err)
+			logger.Warn("analytics consumer failed during shutdown", "error", errdesc.Safe(err))
 			return errors.Join(shutdownErr, err)
 		}
 	case <-deadline.Done():
@@ -213,16 +215,16 @@ type pinger interface {
 func newAdminMux(notReady *atomic.Bool, db pinger, logger *slog.Logger, serviceName string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
+	// Probe endpoints (/healthz, /readyz) fire every few seconds per pod; excluding them
 	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
 	// traces free of health-check noise.
 	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
+		otelchi.WithFilter(func(r *http.Request) bool { return !requestlog.IsProbe(r.URL.Path) })))
 	requestDuration := otelchimetric.NewServerRequestDuration(otelchimetric.NewBaseConfig(serviceName))
 	r.Use(func(next http.Handler) http.Handler {
 		instrumented := requestDuration(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if req.URL.Path == "/healthz" {
+			if requestlog.IsProbe(req.URL.Path) {
 				next.ServeHTTP(w, req)
 				return
 			}
