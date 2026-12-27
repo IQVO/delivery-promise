@@ -284,6 +284,7 @@ paths:
       tags:
       - Promises
       operationId: listLaterDays
+      x-pagination-exempt: view
       summary: List the later days a promise's delivery could move to
       description: 'A read for customer-ordering''s delivery change (ADR 0037): it writes and reserves nothing. Each
         day is a local date of the delivery station, after the promised one and at most 7 days after today, with a
