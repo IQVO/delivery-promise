@@ -197,6 +197,8 @@ type Policy struct {
 	MaxCalibrationBufferMinutes    int             `json:"maxCalibrationBufferMinutes"`
 	OrderDeadlines                 []OrderDeadline `json:"orderDeadlines"`
 	PublishedAt                    time.Time       `json:"publishedAt"`
+	// Disruptions is "apply" when disruptions apply; omitted when off (ADR 0038).
+	Disruptions string `json:"disruptions,omitempty"`
 }
 
 func lines(in []shared.Line) []Line {
@@ -286,6 +288,6 @@ func FromPolicy(p *policy.Policy) Policy {
 		CarrierWindowHours:             int(p.CarrierWindowHours() / time.Hour),
 		TargetOnTimeProbabilityPercent: p.TargetOnTimeProbabilityPercent(), MinCalibrationObservations: p.MinCalibrationObservations(),
 		CalibrationWindowDays: p.CalibrationWindowDays(), MaxCalibrationBufferMinutes: p.MaxCalibrationBufferMinutes(),
-		OrderDeadlines: ds, PublishedAt: p.PublishedAt().UTC(),
+		OrderDeadlines: ds, PublishedAt: p.PublishedAt().UTC(), Disruptions: p.Snapshot().Disruptions,
 	}
 }

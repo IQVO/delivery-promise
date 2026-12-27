@@ -60,6 +60,7 @@ type Policy struct {
 	transitPct       int
 	transitMinObs    int
 	carrierWindow    int
+	disruptions      string
 	cal              calibration
 	deadlines        []Deadline
 	publishedAt      time.Time
@@ -87,6 +88,8 @@ type Snapshot struct {
 	MaxCalibrationBufferMinutes    *int
 	Deadlines                      []Deadline
 	PublishedAt                    time.Time
+	// Disruptions is "apply" or absent, which is off (ADR 0038).
+	Disruptions string `json:",omitempty"`
 }
 
 // Input is the data of PublishPromisePolicy. The three transit fields and the
@@ -107,6 +110,8 @@ type Input struct {
 	MaxCalibrationBufferMinutes    *int
 	CarrierWindowHours             *int
 	Deadlines                      []Deadline
+	// Disruptions is "off" (the default, also when omitted) or "apply" (ADR 0038).
+	Disruptions string
 }
 
 // Default returns version 0: the policy in force before anything is published.
@@ -136,6 +141,9 @@ func validate(in Input) error {
 		return err
 	}
 	if err := validateCarrierWindow(in); err != nil {
+		return err
+	}
+	if err := validateDisruptions(in.Disruptions); err != nil {
 		return err
 	}
 	if err := calibrationFrom(in).validate(); err != nil {
@@ -242,7 +250,7 @@ func Publish(current int, in Input, now time.Time) (*Policy, []shared.Event, err
 		version: current + 1, offerTTL: in.OfferTTLMinutes, holdTTL: in.HoldTTLMinutes,
 		packagesPerOrder: in.PackagesPerOrder, sharePercent: in.SharePercent,
 		transitWindow: w, transitPct: p, transitMinObs: o, carrierWindow: carrierWindowOrDefaults(in), cal: calibrationFrom(in),
-		deadlines: sortedDeadlines(in.Deadlines), publishedAt: shared.UTC(now),
+		deadlines: sortedDeadlines(in.Deadlines), publishedAt: shared.UTC(now), disruptions: disruptionsOf(in.Disruptions),
 	}
 	ev := PromisePolicyPublished{
 		Header: shared.Header{Version: int64(pl.version), At: pl.publishedAt}, PolicyVersion: pl.VersionName(), Number: pl.version,
@@ -251,7 +259,7 @@ func Publish(current int, in Input, now time.Time) (*Policy, []shared.Event, err
 		CarrierWindowHours:             pl.carrierWindow,
 		TargetOnTimeProbabilityPercent: pl.cal.targetPercent, MinCalibrationObservations: pl.cal.minObs,
 		CalibrationWindowDays: pl.cal.windowDays, MaxCalibrationBufferMinutes: pl.cal.maxBuffer,
-		Deadlines: slices.Clone(pl.deadlines), PublishedAt: pl.publishedAt,
+		Deadlines: slices.Clone(pl.deadlines), PublishedAt: pl.publishedAt, Disruptions: pl.disruptions,
 	}
 	return pl, []shared.Event{ev}, nil
 }
@@ -265,7 +273,7 @@ func Restore(s Snapshot) (*Policy, error) {
 		MinTransitObservations: s.MinTransitObservations, Deadlines: s.Deadlines,
 		TargetOnTimeProbabilityPercent: s.TargetOnTimeProbabilityPercent, MinCalibrationObservations: s.MinCalibrationObservations,
 		CalibrationWindowDays: s.CalibrationWindowDays, MaxCalibrationBufferMinutes: s.MaxCalibrationBufferMinutes,
-		CarrierWindowHours: s.CarrierWindowHours,
+		CarrierWindowHours: s.CarrierWindowHours, Disruptions: s.Disruptions,
 	}
 	if err := validate(in); err != nil {
 		return nil, shared.Corrupt("policy %d: %v", s.Version, err)
@@ -278,6 +286,7 @@ func Restore(s Snapshot) (*Policy, error) {
 		version: s.Version, offerTTL: s.OfferTTLMinutes, holdTTL: s.HoldTTLMinutes, packagesPerOrder: s.PackagesPerOrder,
 		sharePercent: s.SharePercent, transitWindow: w, transitPct: p, transitMinObs: o, cal: calibrationFromSnapshot(s),
 		carrierWindow: carrierWindowOrDefaults(in), deadlines: sortedDeadlines(s.Deadlines), publishedAt: shared.UTC(s.PublishedAt),
+		disruptions: disruptionsOf(s.Disruptions),
 	}, nil
 }
 
@@ -329,6 +338,7 @@ func (p *Policy) Snapshot() Snapshot {
 		CarrierWindowHours:             &carrierWindow,
 		TargetOnTimeProbabilityPercent: p.cal.targetPercent, MinCalibrationObservations: p.cal.minObs,
 		CalibrationWindowDays: p.cal.windowDays, MaxCalibrationBufferMinutes: &maxBuffer,
+		Disruptions: p.disruptions,
 	}
 }
 

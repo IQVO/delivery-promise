@@ -60,4 +60,5 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	registerStaleFactSteps(sc, w)
 	registerCoverageSteps(sc)
 	registerRequestFactSteps(sc, w)
+	registerDisruptionSteps(sc, w)
 }

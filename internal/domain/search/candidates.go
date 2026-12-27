@@ -96,7 +96,16 @@ func (s *searcher) candidateFrom(n Node, d Departure, handling int, strict bool,
 	// The segment's buffer is added to the final arrival BEFORE the wave snap, so
 	// the window keeps its width and the offer lands in a later one (ADR 0020).
 	cal := s.calibrate(t, basis, n.ID)
-	w, found := wave(arr.at.Add(time.Duration(cal.BufferMinutes) * time.Minute))
+	at := arr.at.Add(time.Duration(cal.BufferMinutes) * time.Minute)
+	w, found := wave(at)
+	if found && len(s.in.Disruptions) > 0 {
+		uses := append(s.pathUses(n, d, arr.legs), s.finalUses(w.Station, w.InductCutoffAt, w.WindowEnd)...)
+		if delay := DisruptionDelay(s.in.Disruptions, uses); delay > 0 {
+			// the late path takes a later wave, and history says nothing about it
+			cal.Confidence = shared.Confidence{}
+			w, found = wave(at.Add(delay))
+		}
+	}
 	if !found || !d.CutoffAt.Before(w.WindowStart) {
 		return Candidate{}, false
 	}

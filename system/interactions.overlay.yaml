@@ -414,6 +414,9 @@ subscriptions:
       - com.retailnetwork.logistics.node-topology.lane.LaneClosed
       - com.retailnetwork.logistics.node-topology.servicearea.ServiceAreaAssigned
       - com.retailnetwork.logistics.node-topology.region.RegionDefined
+      - com.retailnetwork.logistics.node-topology.disruption.DisruptionDeclared
+      - com.retailnetwork.logistics.node-topology.disruption.DisruptionRevised
+      - com.retailnetwork.logistics.node-topology.disruption.DisruptionEnded
   business:
     capability: delivery-promise.network-knowledge
     process: network-topology-tracking

@@ -13,8 +13,11 @@ const (
 	// lapsed: it holds no capacity until a revision books some (ADR 0033).
 	ReasonHoldLapsed = "HOLD_LAPSED"
 	// ReasonPredictedLate flags a promise whose locked path is running late
-	// (ADR 0021); it is the only risk ClearRisk can clear (ADR 0034).
+	// (ADR 0021); ClearRisk can clear it (ADR 0034).
 	ReasonPredictedLate = "PREDICTED_LATE"
+	// ReasonDisruption flags a promise a declared disruption makes miss its
+	// window (ADR 0038); ClearRisk can clear it too.
+	ReasonDisruption = "DISRUPTION"
 )
 
 // HoldsCapacity reports whether the promise carries a hold in its book. A
@@ -63,26 +66,32 @@ func (p *Promise) AdoptLapsed(orderID string, groupNo int, now time.Time) ([]sha
 
 // TakesRisk reports whether FlagAtRisk with reason applies: a CONFIRMED
 // promise takes any risk, and an AT_RISK one flagged only PREDICTED_LATE takes
-// any other reason, which replaces it. The late-risk sweep clears nothing but
-// PREDICTED_LATE, so it can never clear a real risk away (ADR 0034).
+// any other reason, which replaces it (ADR 0034). One flagged DISRUPTION takes
+// any reason but DISRUPTION and PREDICTED_LATE (ADR 0038). So a sweep, which
+// clears only its own reason, can never clear a real risk away.
 func (p *Promise) TakesRisk(reason string) bool {
 	switch p.state {
 	case StateConfirmed:
 		return true
 	case StateAtRisk:
-		return p.atRiskReason == ReasonPredictedLate && reason != ReasonPredictedLate
+		switch p.atRiskReason {
+		case ReasonPredictedLate:
+			return reason != ReasonPredictedLate
+		case ReasonDisruption:
+			return reason != ReasonDisruption && reason != ReasonPredictedLate
+		}
 	}
 	return false
 }
 
 // ClearRisk moves an AT_RISK promise flagged with reason back to CONFIRMED
 // and raises PromiseRiskCleared, when the risk no longer holds (ADR 0034).
-// Only PREDICTED_LATE can be cleared, and never once PromiseUnkeepable was
+// Only PREDICTED_LATE and DISRUPTION can be cleared, and never once PromiseUnkeepable was
 // raised. A promise already CONFIRMED is a no-op; a promise at risk for
 // another reason is an illegal transition.
 func (p *Promise) ClearRisk(reason string, now time.Time) ([]shared.Event, error) {
-	if reason != ReasonPredictedLate {
-		return nil, shared.Invalid("only %s can be cleared, not %q", ReasonPredictedLate, reason)
+	if reason != ReasonPredictedLate && reason != ReasonDisruption {
+		return nil, shared.Invalid("only %s and %s can be cleared, not %q", ReasonPredictedLate, ReasonDisruption, reason)
 	}
 	if err := p.closed(); err != nil {
 		return nil, err

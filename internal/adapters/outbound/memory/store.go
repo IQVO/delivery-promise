@@ -53,6 +53,7 @@ type state struct {
 	transitRings    map[transitPair][]readmodel.TransitObservation
 	tierEligibility map[tierKey]readmodel.NodeTierEligibility
 	calibration     map[readmodel.CalibrationKey][]readmodel.CalibrationObservation
+	disruptions     map[string]readmodel.Disruption
 	// arrivals is the DepartureArrival read model (ADR 0021): departureId -> arrivedAt.
 	arrivals map[string]time.Time
 	inbox    map[string]string
@@ -79,7 +80,7 @@ func newState() state {
 		carrierOpen:  map[string]carrierOpenRow{},
 		transitRings: map[transitPair][]readmodel.TransitObservation{}, tierEligibility: map[tierKey]readmodel.NodeTierEligibility{},
 		calibration: map[readmodel.CalibrationKey][]readmodel.CalibrationObservation{},
-		arrivals:    map[string]time.Time{}, inbox: map[string]string{},
+		arrivals:    map[string]time.Time{}, disruptions: map[string]readmodel.Disruption{}, inbox: map[string]string{},
 	}
 }
 
@@ -100,7 +101,8 @@ func (st state) clone() state {
 		trackingOf: cloneMap(st.trackingOf), outcomes: cloneMap(st.outcomes), transitOpen: cloneMap(st.transitOpen), carrierOpen: cloneMap(st.carrierOpen),
 		transitRings: cloneTransitRings(st.transitRings), tierEligibility: cloneMap(st.tierEligibility), arrivals: cloneMap(st.arrivals),
 		calibration: cloneMap(st.calibration), inbox: cloneMap(st.inbox),
-		outbox: append([]shared.Event(nil), st.outbox...),
+		disruptions: cloneMap(st.disruptions),
+		outbox:      append([]shared.Event(nil), st.outbox...),
 	}
 }
 

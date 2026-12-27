@@ -38,6 +38,9 @@ type Deps struct {
 	// Calibration is the PromiseCalibrationView (ADR 0020); nil never buffers
 	// a quote and records no judgement.
 	Calibration ports.PromiseCalibrationView
+	// Disruptions is the disruption read model (ADR 0038); nil records and
+	// applies nothing.
+	Disruptions ports.Disruptions
 	Outbox      ports.EventOutbox
 	Inbox       ports.Inbox
 	Clock       ports.Clock

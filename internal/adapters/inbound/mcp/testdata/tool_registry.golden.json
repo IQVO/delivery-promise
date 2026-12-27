@@ -207,6 +207,9 @@
         "carrierWindowHours": {
           "type": "integer"
         },
+        "disruptions": {
+          "type": "string"
+        },
         "holdTtlMinutes": {
           "type": "integer"
         },

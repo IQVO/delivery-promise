@@ -244,7 +244,7 @@ func policyData(ev policy.PromisePolicyPublished) map[string]any {
 	for i, d := range ev.Deadlines {
 		ds[i] = orderDeadline{Tier: string(d.Tier), RegionID: d.RegionID, LocalTime: fmt.Sprintf("%02d:%02d", d.Minute/60, d.Minute%60)}
 	}
-	return map[string]any{
+	d := map[string]any{
 		"policyVersion": ev.PolicyVersion, "version": ev.Number, "offerTtlMinutes": ev.OfferTTLMinutes, "holdTtlMinutes": ev.HoldTTLMinutes,
 		"packagesPerOrder": ev.PackagesPerOrder, "capacitySharePercent": ev.SharePercent, "transitWindowDays": ev.TransitWindowDays,
 		"transitServiceLevelPercent": ev.TransitServiceLevelPercent, "minTransitObservations": ev.MinTransitObservations,
@@ -253,4 +253,8 @@ func policyData(ev policy.PromisePolicyPublished) map[string]any {
 		"calibrationWindowDays": ev.CalibrationWindowDays, "maxCalibrationBufferMinutes": ev.MaxCalibrationBufferMinutes,
 		"orderDeadlines": ds, "publishedAt": utc(ev.PublishedAt),
 	}
+	if ev.Disruptions != "" {
+		d["disruptions"] = ev.Disruptions
+	}
+	return d
 }

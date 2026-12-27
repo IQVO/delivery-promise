@@ -91,6 +91,12 @@ func (s *searcher) carrierCandidate(n Node, d Departure, arr arrival, handling i
 	// the window keeps its width (ADR 0020).
 	cal := s.calibrate(t, basis, n.ID)
 	earliest := arr.at.Add(time.Duration(cal.BufferMinutes)*time.Minute + transit)
+	if len(s.in.Disruptions) > 0 {
+		uses := append(s.pathUses(n, d, arr.legs), s.finalUses(opt.HandoffNodeID, arr.at, arr.at.Add(transit))...)
+		if delay := DisruptionDelay(s.in.Disruptions, uses); delay > 0 {
+			earliest, cal.Confidence = earliest.Add(delay), shared.Confidence{}
+		}
+	}
 	id, op, _ := s.bookFor(n, d.ID, d.CutoffAt, false)
 	return Candidate{
 		NodeID: n.ID, ShipBy: d.CutoffAt, Window: shared.Window{Earliest: earliest, Latest: earliest.Add(s.in.Policy.CarrierWindowHours()), TimeZone: s.timeZone()}, Basis: basis,

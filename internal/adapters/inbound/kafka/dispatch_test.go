@@ -188,8 +188,8 @@ func TestHandlersAreExactlyTheConsumedMessagesOfTheContract(t *testing.T) {
 	if len(missing) > 0 || len(extra) > 0 {
 		t.Fatalf("handlers not in asyncapi.yaml: %v\nconsumed in asyncapi.yaml without a handler: %v", missing, extra)
 	}
-	if len(handlers) != 39 {
-		t.Fatalf("expected 39 consumed types, got %d", len(handlers))
+	if len(handlers) != 42 {
+		t.Fatalf("expected 42 consumed types, got %d", len(handlers))
 	}
 }
 
@@ -253,5 +253,29 @@ func noErr(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDisruptionEventsAreProjected(t *testing.T) {
+	svc, store := newService(nil)
+	svc.Disruptions = store.Disruptions()
+	c := &Consumer{Name: "t", Handlers: Handlers(svc), Logger: discard()}
+	const prefix = "com.retailnetwork.logistics.node-topology.disruption."
+	forecast := map[string]any{
+		"disruptionId": "disruption-5b20", "revision": 1, "kind": "STRIKE", "nodeIds": []string{}, "laneIds": []string{"lane-7c1e"}, "regionIds": []string{},
+		"startsAt": "2026-12-26T00:00:00Z", "endsAt": "2026-12-28T00:00:00Z", "expectedDelayMinutes": 1440,
+	}
+	for _, m := range [][]byte{
+		message(t, "d-evt-1", prefix+"DisruptionDeclared", forecast),
+		message(t, "d-evt-2", prefix+"DisruptionEnded", map[string]any{"disruptionId": "disruption-5b20", "revision": 3, "endedAt": "2026-12-27T09:00:00Z"}),
+		message(t, "d-evt-3", prefix+"DisruptionRevised", forecast), // late: ended is terminal
+	} {
+		if err := c.HandleMessage(context.Background(), m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d, err := store.Disruptions().GetDisruption(context.Background(), "disruption-5b20")
+	if err != nil || d.Revision != 3 || d.EndedAt.IsZero() || d.DelayMinutes != 1440 || len(d.LaneIDs) != 1 {
+		t.Fatalf("disruption = %+v err=%v", d, err)
 	}
 }
