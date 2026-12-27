@@ -91,6 +91,7 @@ Each consumed event updates a read model (never an aggregate directly) or runs a
 | `PackageExceptionRaised` (shipping-and-tracking) | flag the promise at risk | `RepromiseOnRisk` |
 | `CustomerOrderPlaced` (customer-ordering) | confirm each group's promise if still provisional | reconciling `ConfirmPromise` |
 | `CustomerOrderCancelled` (customer-ordering) | cancel the listed groups' promises, or all of them | `CancelPromise` |
+| `DeliveryChangeApplied` (customer-ordering) | move the promised window to the accepted day (ADR 0037) | `Promise.Reschedule` |
 
 Source: `internal/adapters/inbound/kafka/dispatch.go` (`Handlers`), `internal/application/usecases/projections.go`. A payload that cannot be applied is dead-lettered, never blocks the partition.
 

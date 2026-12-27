@@ -83,7 +83,7 @@ Tell a shopper, before and at purchase, the date a package will arrive, and make
 | --- | --- | --- | --- | --- |
 | Shopper / storefront (shopping-cart, storefront-bff) | quote | Query | REST `POST /delivery-quotes` | Open Host |
 | customer-ordering | quote, make, confirm, cancel | Query, commands | REST `POST /delivery-quotes`, `POST /promises`, `/confirmations`, `/cancellations` | Customer/Supplier (this context supplies) |
-| customer-ordering | `CustomerOrderPlaced`, `CustomerOrderCancelled` | Events | `retailnetwork.customer-ordering.events` | Customer/Supplier |
+| customer-ordering | `CustomerOrderPlaced`, `CustomerOrderCancelled`, `DeliveryChangeApplied` | Events | `retailnetwork.customer-ordering.events` | Customer/Supplier |
 | order-sourcing | `FulfillmentLocked`, `FulfillmentShipped`, `FulfillmentUnsourceable` | Events | `retailnetwork.order-sourcing.events` | Customer/Supplier |
 | shipping-and-tracking | `PackageDelivered`, `PackageExceptionRaised`, `PackageLost`, `PackageReturned` | Events | `retailnetwork.shipping-and-tracking.events` | Conformist |
 | linehaul-transportation | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` | Events | `retailnetwork.linehaul-transportation.events` | Conformist |

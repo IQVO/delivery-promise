@@ -113,6 +113,7 @@ The EXACT `type` strings of the producers' AsyncAPI (re-checked against
 | `com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned` | `retailnetwork.shipping-and-tracking.events` | shipping-and-tracking |
 | `com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced` | `retailnetwork.customer-ordering.events` | customer-ordering |
 | `com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled` | `retailnetwork.customer-ordering.events` | customer-ordering |
+| `com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeApplied` | `retailnetwork.customer-ordering.events` | customer-ordering |
 
 ## Consuming
 

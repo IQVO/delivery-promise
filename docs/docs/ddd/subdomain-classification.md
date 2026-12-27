@@ -33,7 +33,7 @@ Copied from the strategic-design page of the aggregator (`warehouse-docs`, `netw
 | `last-mile-delivery` | Supporting | `logistics` | consumed (delivery waves, induction deferral) |
 | `node-performance` | Supporting | `partner` | consumed (scorecards); per the aggregator's model it grades nodes from `PromiseKept`/`PromiseBroken` |
 | `seller-inbound` | Supporting | `partner` | not a neighbour of this context |
-| `customer-ordering` | Generic | `commerce` | consumed (`CustomerOrderPlaced`, `CustomerOrderCancelled`); calls this context over REST |
+| `customer-ordering` | Generic | `commerce` | consumed (`CustomerOrderPlaced`, `CustomerOrderCancelled`, `DeliveryChangeApplied`); calls this context over REST |
 | `shipping-and-tracking` | Generic | `logistics` | consumed (package delivered, exception, lost, returned) |
 
 The aggregator counts two Core, seven Supporting and two Generic contexts. Whether a neighbour consumes this context's events is the neighbour's decision; this repository records only what it publishes and what it consumes (see [Integration](/docs/ecosystem/integration)).

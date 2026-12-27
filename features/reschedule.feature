@@ -36,3 +36,22 @@ Feature: The later days a delivery could move to
     When a GET request is sent to "/promises/prm-nope/later-days"
     Then the response status is 404
     And the response problem is "not-found"
+
+  Scenario: An accepted change moves the window to that day
+    Given I confirm the promise for the order "ord-1" group 1
+    When the delivery change to "2026-10-26" is applied
+    Then the promise is CONFIRMED
+    And the promise has 1 revision with the reason "CUSTOMER_REQUESTED"
+    And the last command published the event "PromiseRevised" 1 time
+    When a GET request is sent to "/promises/{promiseId}/later-days"
+    Then the response field "days.0.deliveryDay" is "2026-10-27"
+
+  Scenario: A change to the promised day or earlier changes nothing
+    Given I confirm the promise for the order "ord-1" group 1
+    When the delivery change to "2026-10-23" is applied
+    Then the last command published no events
+
+  Scenario: A promise that is not confirmed is not rescheduled
+    When the delivery change to "2026-10-26" is applied
+    Then the promise is PROVISIONAL
+    And the last command published no events

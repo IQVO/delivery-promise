@@ -68,3 +68,18 @@ func TestLaterDaysAreLocalDays(t *testing.T) {
 		t.Fatalf("got %v, want the local day 2026-10-24", got)
 	}
 }
+
+func TestWaveOn(t *testing.T) {
+	loc := time.FixedZone("station", -5*3600)
+	at := func(day, hour int) time.Time { return time.Date(2026, 10, day, hour, 0, 0, 0, loc) }
+	wave := func(id string, day, hour, room int) Wave {
+		return Wave{ID: id, Station: "st", InductCutoffAt: at(day, hour-2), WindowStart: at(day, hour), WindowEnd: at(day, hour+4), Remaining: room, Scheduled: true}
+	}
+	waves := []Wave{wave("full", 24, 8, 0), wave("late", 24, 15, 1), wave("first", 24, 10, 1), wave("next", 25, 10, 1)}
+	if w, ok := WaveOn(waves, "st", loc, "2026-10-24", at(22, 9)); !ok || w.ID != "first" {
+		t.Errorf("got %v %v, want the first wave with room", w.ID, ok)
+	}
+	if w, ok := WaveOn(waves, "st", loc, "2026-10-26", at(22, 9)); ok {
+		t.Errorf("got %v, want none", w.ID)
+	}
+}

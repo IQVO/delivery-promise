@@ -71,7 +71,9 @@ func (s *Service) calibrationBufferOf(ctx context.Context, pol *policy.Policy, n
 // arrive), so it is not recorded.
 func (s *Service) recordCalibration(ctx context.Context, p *promise.Promise) error {
 	j := p.Judgement()
-	if s.Calibration == nil || j == nil {
+	// A window the shopper moved says nothing about how good the quote was
+	// (ADR 0037).
+	if s.Calibration == nil || j == nil || p.Rescheduled() {
 		return nil
 	}
 	lateBy := 0
