@@ -1,0 +1,70 @@
+---
+id: list-later-days
+title: "List the later days a promise's delivery could move to"
+description: "A read for customer-ordering's delivery change (ADR 0037): it writes and reserves nothing. Each day is a local date of the delivery station, after the promised one and at most 7 days after today, with a delivery wave that has room; the window is that of the first such wave of the day. The room is advisory. days is empty when the promise is not CONFIRMED, is CONSOLIDATED, has no delivery wave (carrier hand-off or NOMINAL), or was quoted to a pickup point (offers quoted before this route existed do not record that, so the caller must exclude pickup orders itself)."
+sidebar_label: "List the later days a promise's delivery could move to"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/delivery-promise-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List the later days a promise's delivery could move to"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/promises/{promiseId}/later-days"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+A read for customer-ordering's delivery change (ADR 0037): it writes and reserves nothing. Each day is a local date of the delivery station, after the promised one and at most 7 days after today, with a delivery wave that has room; the window is that of the first such wave of the day. The room is advisory. days is empty when the promise is not CONFIRMED, is CONSOLIDATED, has no delivery wave (carrier hand-off or NOMINAL), or was quoted to a pickup point (offers quoted before this route existed do not record that, so the caller must exclude pickup orders itself).
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./list-later-days.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./list-later-days.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./list-later-days.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

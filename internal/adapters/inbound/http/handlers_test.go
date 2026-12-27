@@ -68,6 +68,11 @@ func (f *fakeAPI) GetPromise(_ context.Context, id string) (views.Promise, error
 	return views.Promise{PromiseID: id}, f.err
 }
 
+func (f *fakeAPI) LaterDays(_ context.Context, id string) (views.LaterDays, error) {
+	f.promiseID = id
+	return views.LaterDays{Days: []views.LaterDay{}}, f.err
+}
+
 func (f *fakeAPI) ListPromiseBooks(_ context.Context, node, date string) (views.BookList, error) {
 	f.books = [2]string{node, date}
 	return views.BookList{Items: []views.Book{}}, f.err
@@ -116,6 +121,7 @@ func TestEveryOperationCallsItsUseCaseAndAnswers(t *testing.T) {
 		{"make promise", "POST", "/promises", `{"offerId":"off-1","lines":[{"catalogItemId":"ci-1","quantity":2}]}`, 201, `"promiseId":"prm-1"`},
 		{"list by order", "GET", "/promises?orderId=ord-1", ``, 200, `"items":[]`},
 		{"get promise", "GET", "/promises/prm-7", ``, 200, `"promiseId":"prm-7"`},
+		{"later days", "GET", "/promises/prm-7/later-days", ``, 200, `"days":[]`},
 		{"confirm", "POST", "/promises/prm-7/confirmations", `{"orderId":"ord-1","groupNo":2}`, 200, `"state":"CONFIRMED"`},
 		{"cancel", "POST", "/promises/prm-8/cancellations", ``, 200, `"state":"CANCELLED"`},
 		{"list books", "GET", "/promise-books?nodeId=N-AUS3&date=2026-10-22", ``, 200, `"items":[]`},

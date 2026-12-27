@@ -27,6 +27,7 @@ func offerRoundTrip(t *testing.T, f Fixture) {
 	eq(t, "tier", got.Tier(), shared.TierNextDay)
 	eq(t, "version", got.Version(), int64(1))
 	eq(t, "witness node", got.Witness().NodeID, "N-AUS3")
+	eq(t, "pickup point", got.PickupPoint(), true)
 	eq(t, "legs", len(got.Witness().Legs), 1)
 	eq(t, "lines", got.Lines()[0].Quantity, 2)
 	eq(t, "policy", got.PolicyVersion(), "v0")

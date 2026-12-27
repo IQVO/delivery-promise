@@ -199,6 +199,7 @@ the same key runs again (ADR 0031; `POST /promises/{promiseId}/cancellations` re
 | `POST /promises/{promiseId}/confirmations` | confirm it for an order group (called inside checkout) |
 | `POST /promises/{promiseId}/cancellations` | cancel a confirmed promise and release its capacity (checkout compensation; no body, `Idempotency-Key` required) |
 | `GET /promises/{promiseId}`, `GET /promises?orderId=` | read promises |
+| `GET /promises/{promiseId}/later-days` | the later days a delivery could move to (ADR 0037) |
 | `GET /promise-books?nodeId=&date=` | capacity books of a node and day |
 | `POST /promise-policies`, `GET /promise-policies/current` | publish and read the policy |
 
