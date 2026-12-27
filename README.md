@@ -115,7 +115,7 @@ table) and dispatches on the full `type`:
 
 | Topic | Events |
 |---|---|
-| `retailnetwork.customer-ordering.events` | `CustomerOrderPlaced`, `CustomerOrderCancelled` |
+| `retailnetwork.customer-ordering.events` | `CustomerOrderPlaced`, `CustomerOrderCancelled`, `DeliveryChangeApplied` (ADR 0037) |
 | `retailnetwork.order-sourcing.events` | `FulfillmentLocked`, `FulfillmentShipped`, `FulfillmentUnsourceable` |
 | `retailnetwork.shipping-and-tracking.events` | `PackageDelivered`, `PackageExceptionRaised`, `PackageLost`, `PackageReturned` |
 | `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCancelled`, `DepartureCapacityChanged`, `BookingFailed`, `BookingMoved` |

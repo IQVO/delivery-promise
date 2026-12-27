@@ -70,6 +70,7 @@ func Handlers(s *usecases.Service) map[string]HandlerFunc {
 	h[typ("logistics", "node-topology", "region", "RegionDefined")] = handle(func(v usecases.RegionDefined) []string { return ids(v.RegionID) }, s.OnRegionDefined)
 
 	disruptionHandlers(s, h)
+	deliveryChangeHandlers(s, h)
 
 	catalog := func(discontinued bool) HandlerFunc {
 		return handle(func(v usecases.CatalogItemChanged) []string { return ids(v.CatalogItemID) },

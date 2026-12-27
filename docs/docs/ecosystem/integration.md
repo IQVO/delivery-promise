@@ -64,7 +64,7 @@ One consumer (`cmd/api`, group `DELIVERY_PROMISE_CONSUMER_GROUP`, `delivery-prom
 | node-performance | `retailnetwork.node-performance.events` | `NodeScorecardUpdated`, `NodeTierEligibilityChanged` (scorecard) | `rm_scorecards` (the handicap); `rm_node_tier_eligibility` (SAME_DAY and NEXT_DAY candidates of an ineligible node are removed from future quotes, ADR 0022) |
 | order-sourcing | `retailnetwork.order-sourcing.events` | `FulfillmentLocked`, `FulfillmentShipped`, `FulfillmentUnsourceable` | `rm_assignments`, `rm_shipments`; unsourceable flags the promise at risk |
 | shipping-and-tracking | `retailnetwork.shipping-and-tracking.events` | `PackageDelivered`, `PackageExceptionRaised`, `PackageLost`, `PackageReturned` | `rm_outcomes`; judging the promise; exceptions flag at risk |
-| customer-ordering | `retailnetwork.customer-ordering.events` | `CustomerOrderPlaced`, `CustomerOrderCancelled` | reconciling confirm; cancel |
+| customer-ordering | `retailnetwork.customer-ordering.events` | `CustomerOrderPlaced`, `CustomerOrderCancelled`, `DeliveryChangeApplied` | reconciling confirm; cancel; reschedule (ADR 0037) |
 
 Types are `com.retailnetwork.<tier>.<producer>.<entity>.<Event>` with tier `logistics`, `commerce` or `partner`; the contracts are restated, never imported, in `apis/asyncapi.yaml` (tolerant local copies: only the fields used are listed, unknown fields are ignored). The producers' own AsyncAPI documents are not re-read by this page's build; ADR 0003 and the `CLAUDE.md` rule require re-reading the producer's spec before changing a consumed shape.
 

@@ -59,7 +59,7 @@ Dispatch is on the full `type`; payloads are decoded tolerantly (unknown fields 
 
 | Topic | Tier and entity | Events | Effect |
 | --- | --- | --- | --- |
-| `retailnetwork.customer-ordering.events` | `commerce.customer-ordering.customerorder` | `CustomerOrderPlaced`, `CustomerOrderCancelled` | reconciling confirm; cancel |
+| `retailnetwork.customer-ordering.events` | `commerce.customer-ordering.customerorder` | `CustomerOrderPlaced`, `CustomerOrderCancelled`, `DeliveryChangeApplied` | reconciling confirm; cancel; reschedule (ADR 0037) |
 | `retailnetwork.order-sourcing.events` | `commerce.order-sourcing.assignment` | `FulfillmentLocked`, `FulfillmentShipped`, `FulfillmentUnsourceable` | assignment facts; at risk |
 | `retailnetwork.shipping-and-tracking.events` | `logistics.shipping-and-tracking.journey` | `PackageDelivered`, `PackageExceptionRaised`, `PackageLost`, `PackageReturned` | judge; at risk |
 | `retailnetwork.linehaul-transportation.events` | `logistics.linehaul-transportation.departure`, `.load` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` | `rm_departures`; at risk; `rm_transit_actuals` (ADR 0014); `rm_departure_arrival` from the optional `departureId` of `LoadArrived` (ADR 0021) |

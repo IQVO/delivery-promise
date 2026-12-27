@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-26). Part 1 (the read) is implemented; part 2 (the reschedule) is decided and not yet implemented.
+Accepted (2026-12-26). Part 1 (the read) and part 2 (the reschedule, 2026-12-27) are implemented.
 
 ## Context
 
@@ -31,13 +31,21 @@ know which days the delivery station can take.
 6. No MCP tool and no A2A skill: the only caller is customer-ordering over REST. The curated tool set of ADR 0007 and
    its amendments is unchanged.
 
-### Part 2: the reschedule (not yet implemented)
+### Part 2: the reschedule
 
-`Promise.Reschedule` moves only a CONFIRMED promise, never earlier and never to a faster tier, triggered only by
-customer-ordering's `DeliveryChangeApplied`. Same tier, `shipBy`, legs and PromiseBook, so no capacity moves; the new
-`deliveryWaveId` and window are those of the first wave with room on the chosen local day, or the same clock window on
-that day if the wave vanished. It publishes `PromiseRevised` with reason `CUSTOMER_REQUESTED`. The new window is the one
-judged KEPT or BROKEN, and these promises are excluded from calibration samples.
+7. The only trigger is customer-ordering's `DeliveryChangeApplied`, consumed with the inbox. It names `promiseId`,
+   `orderId`, `groupNo` and `notBeforeDate`; a date that is not a date or a `groupNo` below 1 is dead-lettered.
+8. `Promise.Reschedule` moves only a CONFIRMED promise with a delivery wave that is not CONSOLIDATED. Same tier,
+   `shipBy`, basis, legs and PromiseBook, so no capacity moves.
+9. The new `deliveryWaveId` and window are those of the first wave on that station local day that the read of part 1
+   would take (scheduled, not cancelled, room, induct cutoff ahead). If the offered wave vanished, the current clock
+   window is shifted to the day and the witness keeps its wave.
+10. It appends a revision and publishes `PromiseRevised` with reason `CUSTOMER_REQUESTED`.
+11. The change is skipped with a warning, and the old window stands, when the promise is unknown or names another order
+    or group, is not CONFIRMED (AT_RISK included), is already on or after that day, or the window would not end later.
+    A redelivery or a second event for the same day therefore changes nothing.
+12. The new window is the one judged KEPT or BROKEN. A rescheduled promise is never a calibration sample, even if a
+    later re-promise moves it again.
 
 ## Consequences
 
