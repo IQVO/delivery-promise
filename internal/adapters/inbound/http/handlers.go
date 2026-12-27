@@ -87,6 +87,11 @@ func (s *Server) handleGetPromise(w http.ResponseWriter, r *http.Request) {
 	respond(w, r, http.StatusOK, res, err)
 }
 
+func (s *Server) handleLaterDays(w http.ResponseWriter, r *http.Request) {
+	res, err := s.API.LaterDays(r.Context(), chi.URLParam(r, "promiseId"))
+	respond(w, r, http.StatusOK, res, err)
+}
+
 func (s *Server) handleConfirm(w http.ResponseWriter, r *http.Request) {
 	var req confirmRequest
 	if err := decodeJSON(r, &req); err != nil {

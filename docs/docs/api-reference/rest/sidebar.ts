@@ -72,6 +72,12 @@ const sidebar: SidebarsConfig = {
         },
         {
           type: "doc",
+          id: "api-reference/rest/list-later-days",
+          label: "List the later days a promise's delivery could move to",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
           id: "api-reference/rest/confirm-promise",
           label: "Confirm a provisional promise for a placed order (ConfirmPromise)",
           className: "api-method post",

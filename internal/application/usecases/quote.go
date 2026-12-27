@@ -106,7 +106,7 @@ func (s *Service) QuoteDeliveryOffers(ctx context.Context, cmd QuoteCommand) (vi
 		out.Unavailable = append(out.Unavailable, views.Unavailable{Tier: string(t), Constraint: string(res.WholeQuote[t])})
 	}
 	for _, g := range res.Groups {
-		os, evs, un := offersOfGroup(g, prefix, pol, now, s.IDs.NewOfferID)
+		os, evs, un := offersOfGroup(g, prefix, station != "", pol, now, s.IDs.NewOfferID)
 		offers, events, out.Unavailable = append(offers, os...), append(events, evs...), append(out.Unavailable, un...)
 	}
 	if err := s.tx(ctx, func(ctx context.Context) error {
@@ -138,7 +138,7 @@ func sortedTiers(m map[shared.Tier]search.Constraint) []shared.Tier {
 // offer; a tier without one, or whose offer would break ErrOfferExpiryTooLate,
 // is reported with its constraint. newID names each offer: the quote mints a
 // fresh id, an estimate (which never saves the offer) passes a constant.
-func offersOfGroup(g search.Group, prefix string, pol *policy.Policy, now time.Time, newID func() offer.ID) ([]*offer.Offer, []shared.Event, []views.Unavailable) {
+func offersOfGroup(g search.Group, prefix string, pickupPoint bool, pol *policy.Policy, now time.Time, newID func() offer.ID) ([]*offer.Offer, []shared.Event, []views.Unavailable) {
 	var offers []*offer.Offer
 	var events []shared.Event
 	var un []views.Unavailable
@@ -160,7 +160,7 @@ func offersOfGroup(g search.Group, prefix string, pol *policy.Policy, now time.T
 		o, evs, err := offer.New(offer.Quote{
 			ID: newID(), GroupNo: g.No, DestinationPrefix: prefix, Tier: t, Lines: c.Lines, Window: c.Window, Witness: c.Witness,
 			Basis: c.Basis, Confidence: c.Confidence, PolicyVersion: pol.VersionName(), TTL: pol.OfferTTL(), ExpiresAt: c.ExpiresAt, LatestMeetableAt: c.LatestMeetableAt, PickupCutoffAt: c.ShipBy, CapacityBand: c.CapacityBand,
-			ConsolidationEligible: c.ConsolidationEligible,
+			ConsolidationEligible: c.ConsolidationEligible, PickupPoint: pickupPoint,
 		}, now)
 		if err != nil {
 			if errors.Is(err, offer.ErrOfferExpiryTooLate) {

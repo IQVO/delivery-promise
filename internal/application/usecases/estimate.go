@@ -116,7 +116,7 @@ func estimateOf(it shared.Line, res search.Result, prefix string, pol *policy.Po
 		perTier = append(perTier, views.Unavailable{Tier: string(t), Constraint: string(res.WholeQuote[t])})
 	}
 	for _, g := range res.Groups {
-		offers, _, un := offersOfGroup(g, prefix, pol, now, func() offer.ID { return estimateOfferID })
+		offers, _, un := offersOfGroup(g, prefix, false, pol, now, func() offer.ID { return estimateOfferID })
 		for _, o := range offers {
 			est.Options = append(est.Options, optionOf(o))
 		}

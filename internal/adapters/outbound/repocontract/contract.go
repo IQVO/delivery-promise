@@ -107,7 +107,7 @@ func NewOffer(t *testing.T, id string) *offer.Offer {
 		Window:  shared.Window{Earliest: T0.Add(18 * time.Hour), Latest: T0.Add(30 * time.Hour), TimeZone: "America/Chicago"},
 		Witness: shared.Witness{NodeID: "N-AUS3", PickupDepartureID: "dep-1800", Legs: []string{"dep-2200"}, DeliveryWaveID: "w-1"},
 		Basis:   shared.BasisScheduled, Confidence: shared.NewConfidence(0.973), PolicyVersion: "v0", TTL: 10 * time.Minute, ExpiresAt: T0.Add(10 * time.Minute),
-		LatestMeetableAt: T0.Add(3 * time.Hour), PickupCutoffAt: T0.Add(4 * time.Hour),
+		LatestMeetableAt: T0.Add(3 * time.Hour), PickupCutoffAt: T0.Add(4 * time.Hour), PickupPoint: true,
 	}, T0)
 	noErr(t, err)
 	return o

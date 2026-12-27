@@ -10,6 +10,7 @@ import (
 )
 
 func registerConsolidatedSteps(sc *godog.ScenarioContext, w *world) {
+	sc.Step(`^the wave "([^"]*)" is cancelled$`, w.cancelWave)
 	sc.Step(`^delivery waves are scheduled on the days (\d+) to (\d+)$`, w.wavesOnDays)
 	sc.Step(`^I quote (\d+) of "([^"]*)" for postal prefix "([^"]*)" for the delivery day "([^"]*)"$`, w.quoteDay)
 	sc.Step(`^the CONSOLIDATED offer promises delivery between "([^"]*)" and "([^"]*)"$`, func(from, to string) error { return w.offerWindow("CONSOLIDATED", from, to) })

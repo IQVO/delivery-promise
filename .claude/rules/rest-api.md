@@ -18,6 +18,7 @@ the wiring is `cmd/api/main.go` `run`:
 - `POST /promises` -> `MakePromise` (201; a replay of the same offer answers 200)
 - `GET /promises/{promiseId}` -> `GetPromise`
 - `GET /promises?orderId=` -> `ListPromisesByOrder` (`{"items":[...]}`)
+- `GET /promises/{promiseId}/later-days` -> `LaterDays` (`{"days":[...]}`; read only, empty when the promise cannot move; ADR 0037)
 - `POST /promises/{promiseId}/confirmations` -> `ConfirmPromise` (body `{orderId, groupNo}`; repeating it is a no-op)
 - `POST /promises/{promiseId}/cancellations` -> `CancelPromise` (no body; CONFIRMED/AT_RISK -> CANCELLED and the confirmed hold is released; an already CANCELLED promise is a 200 no-op; PROVISIONAL, KEPT, BROKEN or RELEASED is 409 `illegal-transition`; ADR 0002 A30)
 - `GET /promise-books?nodeId=&date=` -> `ListPromiseBooks`
