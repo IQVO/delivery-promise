@@ -2,7 +2,7 @@
 
 harness-template: v4
 
-Retail network, bounded context Delivery Promise (Core, commerce tier). Quotes delivery offers only from a feasible witness path (node cutoff, scheduled departures, delivery wave with room), holds capacity in a PromiseBook until the order is placed or the hold expires, and judges every promise kept or broken. Publishes fourteen event types (seven integration, seven analytics-only), consumes 34 types from eight producers and calls no sibling.
+Retail network, bounded context Delivery Promise (Core, commerce tier). Quotes delivery offers only from a feasible witness path (node cutoff, scheduled departures, delivery wave with room), holds capacity in a PromiseBook until the order is placed or the hold expires, and judges every promise kept or broken. Publishes fourteen event types (seven integration, seven analytics-only), consumes 43 types from eight producers and calls no sibling.
 Design source of truth: IQVO/warehouse-docs `network/model/model.yaml` (context delivery-promise). This service belongs to the retail network, not the warehouse-systems fleet.
 This project is a domain-driven design study, not associated with any company: never name a real company, brand or product in code, comments, ADRs, specs, tests or fixtures (README `## Disclaimer`).
 
@@ -22,7 +22,7 @@ Workers: one consumer, the sweeper (`SWEEP_INTERVAL` 15s: ExpireOffers, ReleaseE
 `/healthz` = liveness; `/readyz` = drain gate + Postgres ping + Kafka metadata request naming no topic. Shutdown: /readyz 503, `SHUTDOWN_DRAIN_DELAY` (5s), drain HTTP, stop consumer and sweeper, stop relay LAST, close pool. cmd/** never imports outbound/memory or repocontract. No authentication on REST. See docs/docs/overview/runtime.md.
 
 ## REST
-chi router for apis/openapi.yaml: POST /delivery-quotes, GET /delivery-quotes/{quoteId}, POST /promises, POST /promises/{promiseId}/confirmations, POST /promises/{promiseId}/cancellations, GET /promises/{promiseId}, GET /promises?orderId=, GET /promise-books?nodeId=&date=, POST/GET /promise-policies. `Idempotency-Key` required on EVERY POST (the quote included); the key is GLOBAL (looked up alone, fingerprint = method + path + body hash), same key + other request = 409 `idempotency-key-reused`, replay carries `Idempotency-Replayed: true`; savepoint heals the tx when a mapped conflict aborts it (ADR 0006). List GETs page with `limit` + keyset `cursor`, body `{items,nextCursor}`.
+chi router for apis/openapi.yaml: POST /delivery-quotes, GET /delivery-quotes/{quoteId}, POST /promises, POST /promises/{promiseId}/confirmations, POST /promises/{promiseId}/cancellations, GET /promises/{promiseId}, GET /promises/{promiseId}/later-days, GET /promises?orderId=, GET /promise-books?nodeId=&date=, POST/GET /promise-policies. `Idempotency-Key` required on EVERY POST (the quote included); the key is GLOBAL (looked up alone, fingerprint = method + path + body hash), same key + other request = 409 `idempotency-key-reused`, replay carries `Idempotency-Replayed: true`; savepoint heals the tx when a mapped conflict aborts it (ADR 0006). List GETs page with `limit` + keyset `cursor`, body `{items,nextCursor}`.
 Errors are RFC 9457 problem+json, `type` = slug (ADR 0002 A22): not-found, illegal-transition, concurrent-update, validation-failed, plus the model slugs and idempotency-key-reused, dependency-unavailable.
 
 ## Events: CloudEvents 1.0 is MANDATORY
